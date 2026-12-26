@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>German Job Filter</title>
+<style>
+:root{--bg:#f4f6f7;--card:#fff;--ink:#17262b;--mute:#566a70;--line:#cfd9dc;--main:#0b5c6b;--main-ink:#fff;--soft:#e2eef0;--bad:#a3262b;--good:#1c6b3c;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10191c;--card:#18252a;--ink:#e8eff1;--mute:#a3b5ba;--line:#35474d;--main:#7fc8d6;--main-ink:#0c1d21;--soft:#22363c;--bad:#ff9a96;--good:#86d6a4}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:20px;margin:0 0 4px}
+p{margin:0 0 16px;max-width:65ch}
+.hint{color:var(--mute);font-size:14px;margin:4px 0 0}
+section,.family{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin-top:20px}
+.family{background:var(--bg);margin-top:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+@media(max-width:640px){.row{grid-template-columns:1fr}}
+label,legend{font-weight:600;display:block}
+fieldset{border:0;padding:0;margin:16px 0 0}
+input[type=text],input[type=email],input[type=number],select,textarea{width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px 10px;margin-top:4px}
+textarea{resize:vertical;min-height:96px}
+.checks{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:6px}
+.checks label,.inline{font-weight:400;display:flex;gap:8px;align-items:center}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--main)}
+button{font:inherit;font-weight:600;border-radius:6px;border:1px solid var(--main);background:transparent;color:var(--main);padding:9px 16px;cursor:pointer}
+button.main{background:var(--main);color:var(--main-ink)}
+button.quiet{border-color:transparent;padding:6px 8px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.place{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:8px;align-items:end;margin-top:8px}
+.addjob{display:grid;grid-template-columns:minmax(0,1fr) 200px auto;gap:8px;align-items:end;margin-top:12px}
+@media(max-width:640px){.addjob{grid-template-columns:1fr}}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+@media(max-width:640px){.choice{grid-template-columns:1fr}}
+.choice label{font-weight:400;display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:12px;cursor:pointer}
+.choice label:has(:checked){border-color:var(--main);background:var(--soft)}
+.choice input{margin:4px 0 0;accent-color:var(--main)}
+.found{margin-top:12px}.found b{font-size:14px;display:block;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chips button{font-weight:400;font-size:14px;padding:4px 10px;border-radius:99px;border-color:var(--line);color:var(--ink);background:var(--card)}
+.chips button[aria-pressed=true]{background:var(--soft);border-color:var(--main)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px;max-height:280px;overflow:auto}
+#message{min-height:24px}.bad{color:var(--bad)}.good{color:var(--good)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center}
+a{color:var(--main)}
+a.button{display:inline-block;font-weight:600;border:1px solid var(--main);border-radius:6px;padding:9px 16px;text-decoration:none}
+ol{margin:12px 0 0;padding-left:22px}li{margin-top:12px}
+summary{cursor:pointer;font-weight:600;color:var(--main)}
+details{margin-top:20px}
+.mine{list-style:none;padding:0}.mine li{padding:10px 0;border-top:1px solid var(--line);margin:0}
+.job{padding:12px 0;border-top:1px solid var(--line)}.job a{font-weight:600}
+.job .hint{margin:2px 0 0}
+.tag{font-size:13px;font-weight:600;border-radius:4px;padding:1px 7px;background:var(--soft);margin-left:6px;white-space:nowrap}
+h3{font-size:17px;margin:24px 0 8px}
+</style>
+</head>
+<body>
+<main>
+<h1>German Job Filter</h1>
+<p>Set it up once from your CV. Then every job is read and matched for you.</p>
+
+<section>
+<h2>1. Start here</h2>
+<div id="have" hidden>
+<ul id="mine" class="mine"></ul>
+<div class="addjob"><div><label for="newJob">Add job names</label><input type="text" id="newJob" placeholder="Reporting Analyst, Controller"></div>
+<div><label for="newFamily">To</label><select id="newFamily"></select></div><button type="button" id="addJob">Add</button></div>
+</div>
+<details id="create"><summary id="createTitle">Set up your job filter</summary>
+<fieldset><legend>How do you apply?</legend>
+<div class="choice"><label><input type="radio" name="way" value="families" checked><span><b>With different CVs for different kinds of jobs</b><br>Claude or ChatGPT chooses your CV families for you.</span></label>
+<label><input type="radio" name="way" value="one"><span><b>With one CV for everything</b><br>All jobs are matched to this CV.</span></label></div></fieldset>
+<div style="margin-top:16px"><label for="wishes">Job names you have in mind (optional)</label><textarea id="wishes" rows="3" style="min-height:72px" placeholder="Data Analyst&#10;Controller"></textarea></div>
+<h3>With Claude or ChatGPT</h3>
+<p>It reads your CV, searches the web for jobs that fit you, also under names you may not know, suggests open jobs and writes the setup for this page.</p>
+<ol>
+<li>Copy the prompt, then paste it into a new chat and attach your CV. Web search must be on there.<div class="actions"><button type="button" class="main" id="copy">Copy the prompt</button><a class="button" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Open Claude</a><a class="button" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a></div>
+<p class="hint">Your CV goes to the service you choose. Your address, phone number and photo are not needed, so you can remove them first.</p></li>
+<li><label for="answer">Paste the answer here</label><textarea id="answer" rows="6" placeholder="places:&#10;- {town: Stuttgart, radius_km: 50}&#10;..."></textarea><div class="actions"><button type="button" class="main" id="use">Set up my job filter</button></div></li>
+</ol>
+<div id="local" hidden><h3>Without an AI service</h3>
+<p>This computer reads your CV and takes the job titles, skills and tools it recognises. It does not search the web for other job names.</p>
+<div class="actions"><button type="button" id="oneCv">Read my CV</button><input type="file" id="oneCvFile" accept=".docx,.pdf,.txt,.md" aria-label="CV file" hidden></div></div>
+</details>
+<details id="edit"><summary>Write or change it by hand</summary>
+<h3>Where and what</h3>
+<fieldset style="margin:0"><legend>Towns</legend><div id="places"></div>
+<div class="actions"><button type="button" id="addPlace">Add a town</button><label class="inline"><input type="checkbox" id="remote"> Also home office jobs in all of Germany</label></div>
+<p class="hint">Distances are measured from the first town. Without a town, all of Germany is searched.</p></fieldset>
+<fieldset><legend>Kinds of jobs</legend><div class="checks" id="formats"></div></fieldset>
+<div class="row">
+<div><label for="german">Your German</label><select id="german"></select><p class="hint">Below C1, jobs that ask for very good German get their own list.</p></div>
+<div><label for="level">Your level</label><select id="level"></select><p class="hint" id="levelHint"></p></div>
+</div>
+<div class="row">
+<div><label for="uncertain">Jobs that match no CV family</label><select id="uncertain"><option value="review">Keep them for review</option><option value="drop">Leave them out</option></select></div>
+<div><label class="inline" style="margin-top:28px"><input type="checkbox" id="agencies"> Leave out staffing agencies (Zeitarbeit)</label>
+<label class="inline" style="margin-top:8px"><input type="checkbox" id="travel"> No field work or frequent travel</label></div>
+</div>
+<h3>CV families</h3>
+<p class="hint" style="margin-bottom:0">A CV family is one direction you apply in with its own CV. With one CV, keep one family.</p>
+<div id="families"></div>
+<div class="actions"><button type="button" id="addFamily">Add a CV family</button></div>
+<h3>For all families, one entry per line</h3>
+<div class="row" style="margin-top:0">
+<div><label for="tasks">Tasks you do</label><textarea id="tasks"></textarea></div>
+<div><label for="tools">Tools you use</label><textarea id="tools"></textarea></div>
+</div>
+<div class="row"><div><label for="exclude">Job titles you never want</label><textarea id="exclude"></textarea></div>
+<div><label for="skip">Employers you never want</label><textarea id="skip"></textarea></div></div>
+<div class="actions"><button type="button" class="main" id="save">Save</button></div>
+</details>
+<p id="message" role="status" style="margin-top:12px"></p>
+</section>
+
+<section>
+<h2>2. Search</h2>
+<p>Jobs come from the <a href="https://www.arbeitsagentur.de/jobsuche/" target="_blank" rel="noopener noreferrer">Jobsuche of the Bundesagentur für Arbeit</a>. Ads are read slowly on purpose. 50 take several minutes, and you can stop at any time.</p>
+<div class="row" style="margin-top:0">
+<div><label for="email">Your e-mail address</label><input id="email" type="email" autocomplete="email"><p class="hint">Sent with each request, so the job site can contact you instead of blocking you.</p></div>
+<div><label for="maxAds">New ads to read</label><input id="maxAds" type="number" min="0" value="50"><p class="hint">0 reads all of them, which can take hours.</p></div>
+</div>
+<div class="actions"><button type="button" class="main" id="start">Search</button><button type="button" id="stop" hidden>Stop</button></div>
+<details><summary>More places to search</summary>
+<div style="margin-top:12px"><label for="pages">Career pages of employers, one address per line</label><textarea id="pages" placeholder="https://www.example.com/karriere/stellenangebote"></textarea>
+<p class="hint">Use the page that lists the employer's jobs. Boards on Greenhouse, Lever, Ashby and SmartRecruiters work too. They are read in every search.</p></div></details>
+<details><summary>Add a job you found yourself</summary>
+<div style="margin-top:12px"><label for="links">Links to jobs, one per line</label><textarea id="links" placeholder="https://www.arbeitsagentur.de/jobsuche/jobdetail/..."></textarea>
+<p class="hint">Links from the Jobsuche and from employers are read directly. XING, LinkedIn, StepStone, Indeed, Glassdoor, kununu and Monster do not allow programs, so the same job is looked for in the Jobsuche.</p>
+<div class="actions"><button type="button" id="addLinks">Read these jobs</button></div></div>
+<h3>Or paste the ad's text</h3>
+<div class="row" style="margin-top:0"><div><label for="ad_title">Job title</label><input type="text" id="ad_title"></div><div><label for="ad_employer">Employer</label><input type="text" id="ad_employer"></div></div>
+<div class="row"><div><label for="ad_town">Town (optional)</label><input type="text" id="ad_town"></div><div><label for="ad_url">Link (optional)</label><input type="text" id="ad_url"></div></div>
+<div style="margin-top:16px"><label for="ad_text">Text of the ad</label><textarea id="ad_text"></textarea></div>
+<div class="actions"><button type="button" id="addText">Add this job</button></div></details>
+<p id="message2" role="status" style="margin-top:12px;white-space:pre-line;overflow-wrap:anywhere"></p>
+<div id="progress" hidden><p id="progressText" style="margin:16px 0 0" aria-live="polite"></p><details style="margin-top:8px"><summary>Details</summary><pre id="log"></pre></details></div>
+</section>
+
+<section>
+<h2>3. Your jobs</h2>
+<div id="jobs"><p>After the first search, your jobs appear here, matched to your CV families.</p></div>
+<div class="actions"><button type="button" id="folder">Open the Excel lists</button></div>
+</section>
+</main>
+
+<script>
+const KEY="__KEY__",$=id=>document.getElementById(id);
+const NAMES={vollzeit:"Full-time (Vollzeit)",teilzeit:"Part-time (Teilzeit)",werkstudent:"Working student (Werkstudent)",praktikum:"Internship (Praktikum)",trainee:"Trainee, Volontariat",hilfskraft:"Student assistant (Hilfskraft)",ausbildung:"Apprenticeship (Ausbildung, duales Studium)",abschlussarbeit:"Thesis (Abschlussarbeit)",
+native:"Native (Muttersprache)",entry:"Entry level",professional:"Some years of experience",senior:"Senior",lead:"Leadership"};
+const LEVEL={entry:"Senior and leadership titles are left out.",professional:"Senior and leadership titles are left out.",senior:"Leadership titles are left out.",lead:"No title is left out because of its level."};
+const LISTS={PRIORITY:"Priority",REVIEW:"Review","DE Required":"German required"};
+let choices,timer;
+async function base64(file){const b=new Uint8Array(await file.arrayBuffer());let s="";for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s)}
+async function api(name,data={}){const r=await fetch("/api/"+name,{method:"POST",headers:{"Content-Type":"application/json","X-Key":KEY},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw new Error(j.error||"That did not work.");return j}
+function say(text,kind=""){const m=$("message");m.textContent=text;m.className=kind}
+function say2(text,kind=""){const m=$("message2");m.textContent=text;m.className=kind}
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+const lines=v=>v.split("\n").map(x=>x.trim()).filter(Boolean);
+function fill(select,values){select.replaceChildren(...values.map(v=>el("option",{value:v,textContent:NAMES[v]||v})))}
+let n=0;
+function field(text,control){control.id="f"+(++n);return el("div",{},el("label",{htmlFor:control.id,textContent:text}),control)}
+
+function addPlace(p={town:"",radius_km:25}){
+  const town=el("input",{type:"text",value:p.town,className:"town"}),r=el("select",{className:"radius"});
+  r.replaceChildren(...choices.radii.map(v=>el("option",{value:v,textContent:v?v+" km":"Only this town"})));r.value=p.radius_km;
+  const row=el("div",{className:"place"},field("Town",town),field("Distance",r));
+  row.append(el("button",{type:"button",className:"quiet",textContent:"Remove",onclick(){row.remove();limits()}}));
+  $("places").append(row);limits();return town}
+function limits(){$("addPlace").disabled=$("places").children.length>=choices.max_places;$("addFamily").disabled=$("families").children.length>=choices.max_families;
+  [...$("families").children].forEach((f,i,all)=>{f.querySelector("h3").textContent="CV family "+(i+1);f.querySelector(".remove").hidden=all.length<2})}
+
+function addFamily(f={name:"",titles:[],key_terms:[],supporting_terms:[]}){
+  const box=el("div",{className:"family"});
+  const name=el("input",{type:"text",className:"name",value:f.name}),titles=el("textarea",{className:"titles",value:f.titles.join("\n")}),
+    key=el("textarea",{className:"key",value:f.key_terms.join("\n")}),sup=el("textarea",{className:"sup",value:f.supporting_terms.join("\n")});
+  const file=el("input",{type:"file",accept:".docx,.pdf,.txt,.md",hidden:true}),pick=el("button",{type:"button",textContent:"Suggest from my CV",onclick(){file.click()}}),found=el("div",{className:"found"});
+  file.setAttribute("aria-label","CV file");
+  file.onchange=async()=>{const x=file.files[0];file.value="";if(!x)return;pick.disabled=true;found.textContent="Reading "+x.name+" ...";
+    try{const r=await api("cv",{name:x.name,content:await base64(x)});found.replaceChildren(el("p",{className:"hint",textContent:"Found in "+x.name+". Click what fits this family. Click again to take it out."}),
+        ...group("Job titles",r.titles,titles),...group("Skills",r.terms,key),...group("Tools (shared by all families)",r.tools,$("tools")));
+      if(!r.titles.length&&!r.terms.length&&!r.tools.length)found.textContent="Nothing was recognised in "+x.name+". Write your titles and terms yourself."}
+    catch(e){found.textContent=e.message}pick.disabled=false};
+  const h=el("h3",{style:"margin:0;font-size:17px"}),rm=el("button",{type:"button",className:"quiet remove",textContent:"Remove",onclick(){box.remove();limits()}});
+  box.append(el("div",{className:"head"},h,rm),
+    el("div",{style:"margin-top:12px"},field("Name",name)),
+    el("div",{className:"actions"},pick,file),found,
+    el("div",{className:"row"},field("Job titles, one per line",titles),field("Words that clearly mean this field",key)),
+    el("p",{className:"hint",textContent:"Titles are what the filter searches for. A job with one of them in its title goes to Priority."}),
+    el("div",{style:"margin-top:16px"},field("Words that only hint at this field",sup)));
+  titles.placeholder="Data Analyst\nBI Analyst";key.placeholder="Dashboard\nDatenanalyse";
+  box.key=key;$("families").append(box);limits();return name}
+function group(title,items,target){if(!items.length)return[];
+  return[el("b",{textContent:title}),el("div",{className:"chips"},...items.map(v=>{const has=()=>lines(target.value).some(x=>x.toLowerCase()===v.toLowerCase());
+    const b=el("button",{type:"button",textContent:v,onclick(){const l=lines(target.value);target.value=(has()?l.filter(x=>x.toLowerCase()!==v.toLowerCase()):[...l,v]).join("\n");b.setAttribute("aria-pressed",has())}});b.setAttribute("aria-pressed",has());return b}))]}
+
+function read(){return{contact_email:$("email").value.trim(),
+  places:[...$("places").children].map(p=>({town:p.querySelector(".town").value.trim(),radius_km:+p.querySelector(".radius").value})).filter(p=>p.town),
+  remote:$("remote").checked,formats:[...$("formats").querySelectorAll("input:checked")].map(x=>x.value),
+  german_level:$("german").value,level:$("level").value,hide_temp_agencies:$("agencies").checked,no_travel:$("travel").checked,skip_employers:lines($("skip").value),career_pages:lines($("pages").value),uncertain:$("uncertain").value,
+  exclude_titles:lines($("exclude").value),tasks:lines($("tasks").value),tools:lines($("tools").value),
+  families:[...$("families").children].map(f=>({name:f.querySelector(".name").value.trim(),titles:lines(f.querySelector(".titles").value),key_terms:lines(f.querySelector(".key").value),supporting_terms:lines(f.querySelector(".sup").value)}))}}
+function show(p){$("places").replaceChildren();$("families").replaceChildren();if(p.contact_email)$("email").value=p.contact_email;$("remote").checked=p.remote;$("german").value=p.german_level;$("level").value=p.level;$("agencies").checked=p.hide_temp_agencies;$("travel").checked=p.no_travel;$("skip").value=p.skip_employers.join("\n");$("pages").value=p.career_pages.join("\n");$("uncertain").value=p.uncertain;
+  $("exclude").value=p.exclude_titles.join("\n");$("tasks").value=p.tasks.join("\n");$("tools").value=p.tools.join("\n");
+  $("formats").querySelectorAll("input").forEach(x=>x.checked=p.formats.includes(x.value));p.places.forEach(addPlace);p.families.forEach(addFamily);$("level").onchange()}
+const oneWay=()=>document.querySelector("[name=way]:checked").value==="one";
+function mine(){const f=read().families.filter(x=>x.name&&x.titles.length);$("have").hidden=!f.length;$("create").open=!f.length;
+  $("createTitle").textContent=f.length?"Update it with Claude or ChatGPT, or start again":"Set up your job filter";
+  if(f.length)document.querySelector("[name=way][value="+(f.length>1?"families":"one")+"]").checked=true;way();
+  const v=$("newFamily").value;$("newFamily").replaceChildren(el("option",{value:"",textContent:"Best match"}),...f.map(x=>el("option",{value:x.name,textContent:x.name})),el("option",{value:"+",textContent:"A new CV family"}));
+  $("newFamily").value=f.some(x=>x.name===v)?v:"";$("newFamily").parentElement.hidden=false;
+  $("mine").replaceChildren(...f.map(x=>el("li",{},el("b",{textContent:x.name}),el("div",{className:"hint",textContent:x.titles.join(", ")}))))}
+function way(){$("local").hidden=!oneWay()}
+document.querySelectorAll("[name=way]").forEach(x=>x.onchange=way);
+async function keep(text){if($("email").value.trim())return save(text);mine();say(text+" Enter your e-mail address in step 2, then search.","good");return true}
+async function save(done="Saved."){try{const r=await api("save",{profile:read()});mine();say(done+" "+r.searches+" searches."+(r.unknown_towns.length?" No distances for "+r.unknown_towns.join(", ")+": the town was not found in the list.":""),r.unknown_towns.length?"":"good");return true}catch(e){say(e.message,"bad");return false}}
+$("copy").onclick=async()=>{try{const p=read();p.families=p.families.filter(x=>x.name||x.titles.length);
+  const t=(await api("guide",{one_cv:oneWay(),job_names:$("wishes").value,profile:p.families.length?p:null})).text;try{await navigator.clipboard.writeText(t)}catch{const x=el("textarea",{value:t});document.body.append(x);x.select();document.execCommand("copy");x.remove()}
+  $("copy").textContent="Copied";setTimeout(()=>$("copy").textContent="Copy the prompt",2500)}catch(e){say(e.message,"bad")}};
+$("use").onclick=async()=>{if(!$("answer").value.trim())return say("Paste the answer first.","bad");
+  try{const r=await api("read_answer",{text:$("answer").value});show(r.profile);$("answer").value="";await keep("Your job filter is set up.")}catch(e){say(e.message,"bad")}};
+$("oneCv").onclick=()=>$("oneCvFile").click();
+$("oneCvFile").onchange=async()=>{const x=$("oneCvFile").files[0];$("oneCvFile").value="";if(!x)return;$("oneCv").disabled=true;say("Reading "+x.name+" ...");
+  try{const r=await api("one_cv",{name:x.name,content:await base64(x),job_names:$("wishes").value,settings:read()});show(r.profile);
+    await keep("Your CV was read. Check the job names and your towns under \"Write or change it by hand\".");$("edit").open=true}catch(e){say(e.message,"bad")}$("oneCv").disabled=false};
+$("newJob").onkeydown=e=>{if(e.key==="Enter")$("addJob").click()};
+$("addJob").onclick=async()=>{const names=$("newJob").value.trim();if(!names)return say("Write a job name first.","bad");
+  let family=$("newFamily").value;if(family==="+")family=names.split(/[,;]/)[0].trim();
+  try{const r=await api("job_names",{profile:read(),job_names:names,family}),all=Object.entries(r.placed),open=all.filter(x=>!x[1]).map(x=>x[0]),done=all.filter(x=>x[1]);
+    if(!all.length)return say("You already have this job name.");
+    show(r.profile);$("newJob").value=open.join(", ");mine();
+    const text=done.length?"Added "+done.map(x=>x[0]+" to "+x[1]).join(", ")+".":"";
+    if(done.length&&!open.length)await keep(text);
+    else{if(done.length&&$("email").value.trim())await save(text);say((text+" No CV family clearly fits "+open.join(", ")+". Choose one next to it, then click Add.").trim(),"bad");$("newFamily").focus()}
+  }catch(e){say(e.message,"bad")}};
+const note=f=>String(f||"").split("; ").map(x=>x.startsWith("SAME AD AS: ")?"Same ad as "+x.slice(12):x.startsWith("NO AD TEXT")?"The ad's text could not be read. Open it yourself.":x.startsWith("TRAVEL: ")?"Travel: "+x.slice(8):x==="STAFFING AGENCY"?"Staffing agency":"").filter(Boolean).map(t=>el("div",{className:"hint",textContent:t}));
+async function jobs(){const r=await api("results"),all=Object.entries(r.families);if(!all.length)return;
+  $("jobs").replaceChildren(...all.flatMap(([name,f])=>{const box=el("div",{});
+    box.append(el("h3",{textContent:name.replace(/^B\d\d /,"")+" ("+f.total+")"}));
+    if(f.asked.length)box.append(el("p",{className:"hint",textContent:"Often asked, not in this CV family yet. Click what you can do:"}),el("div",{className:"chips",style:"margin-bottom:12px"},...f.asked.map(a=>el("button",{type:"button",textContent:a.keyword+" ("+a.jobs+")",async onclick(){
+      const own=[...$("families").children].find(x=>name.replace(/^B\d\d /,"")===x.querySelector(".name").value.trim());if(!own)return say("This CV family was renamed. Search again first.","bad");
+      own.key.value=[...lines(own.key.value),a.keyword].join("\n");if(await save("Added "+a.keyword+"."))this.remove()}}))));
+    for(const j of f.jobs){const link=/^https?:/.test(j.url||"")?el("a",{href:j.url,target:"_blank",rel:"noopener noreferrer",textContent:j.title}):el("b",{textContent:j.title});
+      box.append(el("div",{className:"job"},link,el("span",{className:"tag",textContent:LISTS[j.list]}),el("div",{className:"hint",textContent:[j.employer,j.location,j.distance_km==null?"":Math.round(j.distance_km)+" km"].filter(Boolean).join(", ")}),
+        ...note(j.other_flags),...(j.must_have?[el("div",{className:"hint",textContent:"Asks for: "+j.must_have.replaceAll("; ",", ")})]:[])))}
+    if(f.total>f.jobs.length)box.append(el("p",{className:"hint",textContent:"The other "+(f.total-f.jobs.length)+" are in the Excel lists."}));
+    return box}))}
+
+$("save").onclick=()=>save();$("addPlace").onclick=()=>addPlace().focus();$("addFamily").onclick=()=>addFamily().focus();
+$("level").onchange=()=>$("levelHint").textContent=LEVEL[$("level").value];
+function progress(s){if(!s.started)return;$("progress").hidden=false;$("stop").hidden=!s.running;$("start").disabled=s.running;$("log").textContent=s.lines.join("\n");
+  const d=s.lines.filter(x=>x.includes("Detail ")).pop();
+  $("progressText").textContent=s.running?(d?d.replace(/^INFO: Detail /,"Reading ad "):"Searching ..."):s.ok?"Finished. Your jobs are in step 3.":s.lines.some(x=>x.startsWith("Stopped early"))?"Stopped. The jobs read so far are saved.":"The search did not finish. The details show why.";
+  const missed=s.lines.filter(x=>x.startsWith("Not read: "));if(!s.running&&missed.length)say2(missed.join("\n"),"bad");
+  clearTimeout(timer);if(s.running)timer=setTimeout(async()=>progress(await api("progress")),2000);else jobs().catch(e=>say(e.message,"bad"))}
+$("start").onclick=async()=>{if(await save())try{progress(await api("start",{max_ads:+$("maxAds").value}))}catch(e){say(e.message,"bad")}};
+$("addLinks").onclick=async()=>{if(!$("links").value.trim())return say2("Paste a link first.","bad");
+  if(await save())try{say2("");progress(await api("add_links",{links:$("links").value}));$("links").value=""}catch(e){say2(e.message,"bad")}else say2("Fix the message in step 1 first.","bad")};
+$("addText").onclick=async()=>{const d={};for(const k of ["title","employer","town","url","text"])d[k]=$("ad_"+k).value;
+  if(await save())try{const r=await api("add_text",d);for(const k in d)$("ad_"+k).value="";await jobs();say2(r.family?"Added to "+r.family.replace(/^B\d\d /,"")+". See step 3.":"Added, but it matches none of your CV families. It is in the Excel list Review.","good")}catch(e){say2(e.message,"bad")}else say2("Fix the message in step 1 first.","bad")};
+$("stop").onclick=async()=>{$("stop").disabled=true;await api("stop");$("stop").disabled=false};
+$("folder").onclick=()=>api("folder").catch(e=>say(e.message,"bad"));
+(async()=>{try{const s=await api("state");choices=s.choices;fill($("german"),choices.german);fill($("level"),choices.levels);
+  $("formats").replaceChildren(...choices.formats.map(v=>el("label",{},el("input",{type:"checkbox",value:v}),NAMES[v])));
+  show(s.profile||{contact_email:"",places:[{town:"",radius_km:25}],remote:false,formats:["vollzeit"],german_level:"native",level:"professional",hide_temp_agencies:false,no_travel:false,skip_employers:[],career_pages:[],uncertain:"review",exclude_titles:[],tasks:[],tools:[],families:[{name:"",titles:[],key_terms:[],supporting_terms:[]}]});
+  mine();if(s.problem)say(s.problem,"bad");await jobs();progress(await api("progress"))}catch(e){say(e.message,"bad")}})();
+</script>
+</body>
+</html>

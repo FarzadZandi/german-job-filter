@@ -1,0 +1,22 @@
+# Two CVs, German at B1. Copy to my_search.yaml, or build your own with: jobfilter setup
+contact_email: you@example.com
+places:
+- {town: Stuttgart, radius_km: 50}
+- {town: Berlin, radius_km: 25}
+remote: true
+formats: [vollzeit, werkstudent]
+german_level: B1
+level: entry
+hide_temp_agencies: true
+exclude_titles: [Außendienst, Softwareentwickler]
+tasks: [Reporting, Datenanalyse, Data analysis, A/B testing]
+tools: [SQL, Power BI, Python, Google Analytics]
+families:
+- name: Data analysis
+  titles: [Data Analyst, BI Analyst, Business Intelligence]
+  key_terms: [Dashboards, KPI Reporting, Datenmodellierung]
+  supporting_terms: [Statistik, Kennzahlen]
+- name: Online marketing
+  titles: [Online Marketing Manager, Performance Marketing, SEO Manager]
+  key_terms: [Kampagnenmanagement, Suchmaschinenoptimierung, Google Ads]
+  supporting_terms: [Social Media, Content]

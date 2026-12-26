@@ -1,0 +1,5 @@
+# Career pages of companies you like (optional). Copy to companies.yaml and set companies_path in config.yaml.
+# ats is the system behind the page: greenhouse, lever, ashby or smartrecruiters. token is the company's name in
+# the address, for example boards.greenhouse.io/<token>, jobs.lever.co/<token> or jobs.smartrecruiters.com/<token>.
+companies:
+  - {name: Example Company, ats: greenhouse, token: examplecompany, active: false}

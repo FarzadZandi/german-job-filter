@@ -1,0 +1,2 @@
+# One public Jobsuche search address per line, for: jobfilter run --urls-file urls.txt
+https://www.arbeitsagentur.de/jobsuche/suche?angebotsart=1&was=Data%20Analyst&wo=Berlin&umkreis=25&arbeitszeit=vz

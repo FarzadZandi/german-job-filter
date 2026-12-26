@@ -1,0 +1,14 @@
+# A nurse with one CV. Copy to my_search.yaml, or build your own with: jobfilter setup
+contact_email: you@example.com
+places:
+- {town: Bremen, radius_km: 25}
+formats: [vollzeit, teilzeit]
+german_level: native
+level: professional
+exclude_titles: [Pflegedienstleitung]
+tasks: [Medikamentengabe, Anleitung von Auszubildenden]
+families:
+- name: Krankenpflege
+  titles: [Pflegefachkraft, Gesundheits- und Krankenpflegerin]
+  key_terms: [Wundversorgung, Behandlungspflege, Grundpflege]
+  supporting_terms: [Station, Klinik]

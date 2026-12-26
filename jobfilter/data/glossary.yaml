@@ -1,0 +1,686 @@
+# Own glossary of tools and skills for the CV suggestions (jobfilter/suggest.py). Written from general knowledge;
+# no third-party list copied. ESCO (see THIRD_PARTY_NOTICES.md) adds skill names in German and English.
+# tools: one entry per tool. The first name is the canonical form, the others are spellings of the SAME tool
+#   ("MS Excel" = "Microsoft Excel"). A different product is a different entry: "Tableau" never backs "Power BI".
+#   A name starting with "!" is matched only as written (short names and ordinary words: R, Go, Word, Access).
+# skills: methods, knowledge and certificates with their German and English names; one entry is one concept,
+#   so a German and an English name of the same entry are the same skill.
+# never: words that are never a keyword on their own (title words, benefits, generic ad words).
+
+tools:
+  # programming, data and analytics
+  - Python
+  - "!R"
+  - SQL
+  - "!SAS"
+  - SPSS | IBM SPSS
+  - Stata
+  - MATLAB
+  - Scala
+  - Java
+  - JavaScript
+  - TypeScript
+  - "!C++"
+  - "!C#"
+  - "!C"
+  - .NET | dotnet
+  - PHP
+  - "!Go | Golang"
+  - "!Rust"
+  - Kotlin
+  - "!Swift"
+  - "!Ruby"
+  - Perl
+  - VBA
+  - DAX
+  - Bash
+  - PowerShell
+  - HTML
+  - CSS
+  - pandas
+  - NumPy
+  - SciPy
+  - scikit-learn | sklearn | scikit learn
+  - TensorFlow
+  - PyTorch
+  - Keras
+  - JAX
+  - XGBoost
+  - LightGBM
+  - CatBoost
+  - statsmodels
+  - Matplotlib
+  - seaborn
+  - Plotly
+  - ggplot2
+  - tidyverse
+  - dplyr
+  - "!Shiny"
+  - Streamlit
+  - Jupyter | Jupyter Notebook | Jupyter Notebooks
+  - RStudio | R Studio
+  - Anaconda
+  - spaCy
+  - NLTK
+  - Hugging Face | HuggingFace
+  - LangChain
+  - OpenCV
+  - MLflow
+  - Kubeflow
+  - Azure ML | Azure Machine Learning
+  - SageMaker | Amazon SageMaker
+  - Vertex AI
+  - Spark | Apache Spark
+  - PySpark
+  - Hadoop
+  - "!Hive"
+  - Kafka | Apache Kafka
+  - "!Flink | Apache Flink"
+  - Airflow | Apache Airflow
+  - dbt
+  - Databricks
+  - Snowflake
+  - BigQuery | Google BigQuery
+  - Redshift | Amazon Redshift
+  - Synapse | Azure Synapse
+  - Azure Data Factory
+  - Azure Data Lake
+  - Fivetran
+  - Talend
+  - Informatica
+  - SSIS
+  - SSRS
+  - SSAS
+  - Alteryx
+  - KNIME
+  - RapidMiner
+  - Dataiku
+  - Celonis
+  - Signavio | SAP Signavio
+  - "!ARIS"
+  - Camunda
+  - UiPath
+  - Power Automate
+  - Power Apps
+  - Power Query
+  - Power BI | PowerBI | MS Power BI | Microsoft Power BI
+  - Tableau
+  - Qlik Sense
+  - QlikView
+  - "!Qlik"
+  - "!Looker"
+  - Looker Studio | Google Data Studio
+  - Metabase
+  - Superset | Apache Superset
+  - Grafana
+  - Kibana
+  - Prometheus
+  - Datadog
+  - OpenTelemetry
+  - Splunk
+  - Cognos | IBM Cognos
+  - MicroStrategy
+  - Anaplan
+  - Jedox
+  - TM1 | IBM Planning Analytics
+  - OneStream
+  - HFM | Oracle Hyperion | Hyperion
+  - SAP BPC
+  - SAP Group Reporting
+  - "SAP Analytics Cloud | !SAC"
+  # databases
+  - PostgreSQL | Postgres
+  - MySQL
+  - MariaDB
+  - SQL Server | Microsoft SQL Server | MS SQL Server | MSSQL
+  - Oracle Database
+  - "!Oracle"
+  - SQLite
+  - MongoDB
+  - Cassandra
+  - Redis
+  - Elasticsearch
+  - Neo4j
+  - DynamoDB
+  - RabbitMQ
+  - ActiveMQ
+  # cloud, infrastructure and development
+  - AWS | Amazon Web Services
+  - Azure | Microsoft Azure | Azure Cloud
+  - GCP | Google Cloud | Google Cloud Platform
+  - Docker
+  - Kubernetes | K8s
+  - OpenShift
+  - AKS
+  - EKS
+  - ECS
+  - "!Lambda | AWS Lambda"
+  - Terraform
+  - Ansible
+  - "!Puppet"
+  - Jenkins
+  - GitLab CI | GitLab CI/CD
+  - GitHub Actions
+  - Azure DevOps
+  - Git
+  - GitHub
+  - GitLab
+  - Bitbucket
+  - Linux
+  - Windows Server
+  - Spring Boot
+  - "!Spring"
+  - Hibernate
+  - JPA
+  - JUnit
+  - Testcontainers
+  - "!Maven"
+  - Gradle
+  - pytest
+  - Selenium
+  - "!Cypress"
+  - "!Playwright"
+  - FastAPI
+  - Django
+  - Flask
+  - Node.js | NodeJS
+  - "!React"
+  - "!Angular"
+  - "!Vue | Vue.js"
+  - Next.js
+  - GraphQL
+  - REST | REST API | REST APIs | REST-API | REST-APIs | RESTful
+  - gRPC
+  - "!Swagger | OpenAPI"
+  - "!Postman"
+  - Jira
+  - Confluence
+  - Trello
+  - "!Asana"
+  - "!Notion"
+  - "!Miro"
+  - Lucidchart
+  - Visio | Microsoft Visio | MS Visio
+  - MS Project | Microsoft Project
+  - Smartsheet
+  - monday.com
+  - ServiceNow
+  - Zendesk
+  - Freshdesk
+  - "!Slack"
+  - Microsoft Teams | MS Teams
+  - SharePoint
+  # office
+  - Microsoft Excel | Excel | MS Excel | MS-Excel
+  - Microsoft PowerPoint | PowerPoint | MS PowerPoint
+  - "Microsoft Word | MS Word | !Word"
+  - "!Outlook | Microsoft Outlook | MS Outlook"
+  - "!Access | Microsoft Access | MS Access"
+  - MS Office | Microsoft Office | Office 365 | Microsoft 365 | M365
+  - Google Sheets
+  - Google Workspace
+  - SVERWEIS | VLOOKUP | XVERWEIS | XLOOKUP
+  - Pivot-Tabellen | Pivot-Tabelle | Pivottabellen | Pivot Tables | Pivot Table | PivotTables
+  # SAP and ERP
+  - SAP
+  - SAP S/4HANA | S/4HANA | S/4 HANA | SAP S/4 HANA | S4HANA | SAP S4HANA
+  - SAP ERP | SAP ECC | SAP R/3
+  - SAP HANA
+  - SAP BW | SAP BW/4HANA
+  - "SAP FI | !FI"
+  - "SAP CO | !CO"
+  - SAP FI/CO | FI/CO
+  - SAP MM
+  - SAP SD
+  - SAP PP
+  - SAP PM
+  - SAP QM
+  - SAP WM
+  - "SAP EWM | !EWM"
+  - SAP TM
+  - SAP HCM | SAP HR
+  - SAP SuccessFactors | SuccessFactors
+  - SAP Ariba | Ariba
+  - "SAP IBP | !IBP"
+  - "SAP APO | !APO"
+  - SAP IS-U
+  - "SAP CPI | !CPI"
+  - SAP Fiori | Fiori
+  - ABAP
+  - IDoc | IDocs
+  - Microsoft Dynamics 365 | Dynamics 365 | MS Dynamics | Microsoft Dynamics
+  - Navision | Dynamics NAV
+  - Odoo
+  - Oracle NetSuite | NetSuite
+  - DATEV
+  - Lexware
+  - "!Addison"
+  - proALPHA
+  - abas
+  # HR, sales and marketing
+  - "!Instagram"
+  - "!TikTok"
+  - "!LinkedIn"
+  - "!Facebook"
+  - "!YouTube"
+  - "!XING | !Xing"
+  - "!Pinterest"
+  - Personio
+  - "!Workday"
+  - "!Factorial"
+  - BambooHR
+  - "!Greenhouse"
+  - SmartRecruiters
+  - softgarden
+  - Salesforce
+  - HubSpot
+  - Pipedrive
+  - "!Outreach"
+  - Gainsight
+  - ChurnZero
+  - "!Intercom"
+  - "Google Analytics | !GA"
+  - GA4 | Google Analytics 4
+  - "Google Tag Manager | !GTM"
+  - Google Ads | Google AdWords
+  - Google Merchant Center
+  - Google Search Console
+  - Microsoft Advertising | Bing Ads
+  - Meta Ads | Facebook Ads
+  - LinkedIn Ads
+  - Adobe Analytics
+  - Matomo
+  - "!Amplitude"
+  - Mixpanel
+  - Hotjar
+  - Sistrix
+  - Ahrefs
+  - Semrush | SEMrush
+  - Screaming Frog
+  - Brevo | Sendinblue
+  - Mailchimp
+  - CleverReach
+  - WordPress
+  - Shopify
+  - Magento
+  - Canva
+  - Figma
+  - "!Sketch"
+  - Adobe XD
+  - Adobe Photoshop | Photoshop
+  - Adobe Illustrator | Illustrator
+  - Adobe InDesign | InDesign
+  - Adobe Premiere Pro | Premiere Pro | Adobe Premiere
+  - Adobe After Effects | After Effects
+  - Adobe Creative Cloud | Creative Cloud
+  - CapCut
+  - Final Cut Pro
+  - DaVinci Resolve
+  - Hootsuite
+  - Dovetail
+  - "!Maze"
+  - UserTesting
+  - Optimal Workshop
+  - Qualtrics
+  - SurveyMonkey
+  - LimeSurvey
+  - SoSci Survey | SoSciSurvey
+  - NVivo
+  - MAXQDA
+  # engineering, production and logistics
+  - AutoCAD
+  - SolidWorks
+  - CATIA
+  - "Siemens NX | !NX"
+  - Creo | PTC Creo
+  - "!Inventor | Autodesk Inventor"
+  - Revit | Autodesk Revit
+  - ArchiCAD
+  - Allplan
+  - RIB iTWO | iTWO
+  - Primavera | Oracle Primavera
+  - Teamcenter | Siemens Teamcenter
+  - Windchill
+  - ANSYS
+  - Abaqus
+  - COMSOL
+  - Simulink
+  - LabVIEW
+  - EPLAN
+  - TIA Portal | Siemens TIA Portal
+  - Siemens S7 | S7 | SIMATIC S7
+  - S7-1500
+  - S7-300
+  - Step 7 | STEP 7
+  - WinCC
+  - CODESYS
+  - Profinet | PROFINET
+  - Profibus | PROFIBUS
+  - KUKA
+  - Fanuc | FANUC
+  - ABB Robotics
+  - Winsped
+  - Nielsen | NielsenIQ
+  - GfK
+  - Circana | IRI
+  - Transporeon
+  - QGIS
+  - ArcGIS
+  # health and lab
+  - medatixx
+  - CGM
+  - ICM | Dräger ICM
+  - "!Orbis | !ORBIS"
+  - Veeva Vault | Veeva
+  - "Medidata Rave | !Rave"
+  - Benchling
+  - FlowJo
+  - "GraphPad Prism | !Prism | GraphPad"
+  - BD FACSymphony | FACSymphony
+  - LIMS
+  - "ImageJ | !Fiji"
+
+skills:
+  - {de: [Datenanalyse, Datenanalysen, Analyse von Daten], en: [data analysis, data analytics]}
+  - {de: [Datenqualität], en: [data quality]}
+  - {de: [Dokumentation], en: [documentation]}
+  - {de: [Datenmodellierung], en: [data modelling, data modeling]}
+  - {de: [Datenvisualisierung, Visualisierung], en: [data visualisation, data visualization, visualisation, visualization]}
+  - {de: [Datenbereinigung, Datenaufbereitung], en: [data cleaning, data preparation]}
+  - {de: [Datenmigration], en: [data migration]}
+  - {de: [Datenpipelines, Datenpipeline, Datenstrecken], en: [data pipelines, data pipeline]}
+  - {de: [Data Warehouse, Datawarehouse], en: [data warehouse, data warehousing]}
+  - {de: [Cloud Data Warehouse], en: [cloud data warehouse]}
+  - {de: [Data Lake], en: [data lake]}
+  - {de: [ETL, ETL-Prozesse], en: [ETL, ETL processes]}
+  - {de: [ELT], en: [ELT]}
+  - {de: [Business Intelligence, "!BI"], en: [business intelligence, "!BI"]}
+  - {de: [Self-Service-Reporting, Self-Service BI], en: [self-service reporting, self-service BI]}
+  - {de: [Reporting, Berichtswesen], en: [reporting]}
+  - {de: [Management Reporting, Managementreporting], en: [management reporting]}
+  - {de: [Dashboards, Dashboard], en: [dashboards, dashboard]}
+  - {de: [KPIs, KPI, Kennzahlen], en: [KPIs, KPI, key performance indicators]}
+  - {de: [Statistik, statistische Analyse, statistische Analysen], en: [statistics, statistical analysis]}
+  - {de: [Ökonometrie], en: [econometrics]}
+  - {de: [Kausalanalyse, kausale Inferenz], en: [causal inference, causal analysis]}
+  - {de: [Difference-in-Differences], en: [difference-in-differences]}
+  - {de: [Hypothesentests], en: [hypothesis testing, hypothesis tests]}
+  - {de: [Konfidenzintervalle], en: [confidence intervals]}
+  - {de: [Regression, Regressionsanalyse], en: [regression, regression analysis]}
+  - {de: [Zeitreihenanalyse, Zeitreihen], en: [time series analysis, time series]}
+  - {de: [Zeitreihenprognose, Zeitreihenprognosen], en: [time series forecasting]}
+  - {de: [Prognose, Prognosen, Forecasting], en: [forecasting, forecast]}
+  - {de: [Machine Learning, maschinelles Lernen, "!ML"], en: [machine learning, "!ML"]}
+  - {de: [Deep Learning], en: [deep learning]}
+  - {de: [Künstliche Intelligenz, "!KI"], en: [artificial intelligence, "!AI"]}
+  - {de: [Natural Language Processing, NLP], en: [natural language processing, NLP]}
+  - {de: [Feature Engineering], en: [feature engineering]}
+  - {de: [Modellvalidierung], en: [model validation]}
+  - {de: [MLOps], en: [MLOps]}
+  - {de: [A/B-Tests, A/B-Testing, A/B Tests], en: [A/B tests, A/B testing, A/B test]}
+  - {de: [Experimente, Experimentdesign], en: [experimentation, experiments]}
+  - {de: [Big Data], en: [big data]}
+  - {de: [Cloud Computing], en: [cloud computing]}
+  - {de: [Infrastructure as Code, IaC], en: [infrastructure as code, IaC]}
+  - {de: [CI/CD], en: [CI/CD, continuous integration, continuous delivery]}
+  - {de: [DevOps], en: [DevOps]}
+  - {de: [Site Reliability Engineering, SRE], en: [site reliability engineering, SRE]}
+  - {de: [Microservices], en: [microservices]}
+  - {de: [Domain-Driven Design, DDD], en: [domain-driven design, DDD]}
+  - {de: [Clean Code], en: [clean code]}
+  - {de: [Code Reviews, Code-Reviews], en: [code reviews, code review]}
+  - {de: [automatisierte Tests, Testautomatisierung], en: [automated tests, test automation, automated testing]}
+  - {de: [Backend-Entwicklung], en: [backend development]}
+  - {de: [Frontend-Entwicklung], en: [frontend development]}
+  - {de: [Softwareentwicklung], en: [software development]}
+  - {de: [relationale Datenbanken], en: [relational databases]}
+  - {de: [verteilte Systeme], en: [distributed systems]}
+  - {de: [Systemadministration], en: [system administration]}
+  - {de: [IT-Sicherheit, Informationssicherheit], en: [IT security, information security]}
+  - {de: [Netzwerktechnik], en: [networking]}
+  - {de: [Projektmanagement], en: [project management]}
+  - {de: [Projektleitung], en: [project lead, project leadership]}
+  - {de: [Produktmanagement], en: [product management]}
+  - {de: [Stakeholder-Management, Stakeholdermanagement], en: [stakeholder management]}
+  - {de: [agile Methoden, agiles Arbeiten], en: [agile methods, agile]}
+  - {de: [Scrum], en: [Scrum]}
+  - {de: [Kanban], en: [Kanban]}
+  - {de: ["!Lean"], en: ["!Lean"]}
+  - {de: [Six Sigma, Lean Six Sigma], en: [Six Sigma, Lean Six Sigma]}
+  - {de: [Yellow Belt, Six Sigma Yellow Belt], en: [Yellow Belt, Six Sigma Yellow Belt]}
+  - {de: [Green Belt, Six Sigma Green Belt], en: [Green Belt, Six Sigma Green Belt]}
+  - {de: [Black Belt, Six Sigma Black Belt], en: [Black Belt, Six Sigma Black Belt]}
+  - {de: [Kaizen, KVP, kontinuierlicher Verbesserungsprozess], en: [Kaizen, continuous improvement]}
+  - {de: [Prozessoptimierung], en: [process optimisation, process optimization]}
+  - {de: [Prozessmanagement], en: [process management]}
+  - {de: [Change Management], en: [change management]}
+  - {de: [Controlling], en: [controlling]}
+  - {de: [Produktionscontrolling], en: [production controlling]}
+  - {de: [Kostenrechnung], en: [cost accounting]}
+  - {de: [Budgetplanung, Budgetierung], en: [budgeting, budget planning]}
+  - {de: [Finanzplanung, FP&A], en: [financial planning, FP&A]}
+  - {de: [Finanzmodellierung, Finanzmodelle], en: [financial modelling, financial modeling, financial models]}
+  - {de: [Unternehmensbewertung], en: [valuation]}
+  - {de: [DCF], en: [DCF, discounted cash flow]}
+  - {de: [Finanzbuchhaltung, Buchhaltung], en: [financial accounting, bookkeeping]}
+  - {de: [Rechnungswesen], en: [accounting]}
+  - {de: [Kreditorenbuchhaltung], en: [accounts payable]}
+  - {de: [Debitorenbuchhaltung], en: [accounts receivable]}
+  - {de: [Anlagenbuchhaltung], en: [fixed asset accounting]}
+  - {de: [Monatsabschluss, Monatsabschlüsse], en: [month-end closing, month-end close]}
+  - {de: [Jahresabschluss, Jahresabschlüsse], en: [year-end closing, annual financial statements]}
+  - {de: [Konzernrechnungslegung, Konsolidierung], en: [group reporting, consolidation]}
+  - {de: [Intercompany-Abstimmung], en: [intercompany reconciliation, intercompany accounting]}
+  - {de: [HGB], en: [HGB, German GAAP]}
+  - {de: [IFRS], en: [IFRS]}
+  - {de: [US-GAAP, US GAAP], en: [US GAAP]}
+  - {de: [SOX], en: [SOX, SOX controls]}
+  - {de: [Umsatzsteuer, Umsatzsteuervoranmeldung], en: [VAT, VAT return]}
+  - {de: [Zahlungsverkehr], en: [payments, payment transactions]}
+  - {de: [Wirtschaftsprüfung, Abschlussprüfung], en: [audit, auditing]}
+  - {de: [Bilanzbuchhalter], en: [certified accountant]}
+  - {de: [CFA], en: [CFA]}
+  - {de: [Arbeitsrecht], en: [labour law, labor law, employment law]}
+  - {de: [Tarifrecht], en: [collective bargaining law]}
+  - {de: [BetrVG, Betriebsverfassungsgesetz], en: [BetrVG]}
+  - {de: [KSchG, Kündigungsschutzgesetz], en: [KSchG]}
+  - {de: [Entgeltabrechnung, Lohnabrechnung, Gehaltsabrechnung], en: [payroll]}
+  - {de: [Recruiting, Personalbeschaffung], en: [recruiting, recruitment]}
+  - {de: [Personalentwicklung], en: [learning and development, people development]}
+  - {de: [Performance Management], en: [performance management]}
+  - {de: [Personalplanung], en: [workforce planning]}
+  - {de: [Organisationsentwicklung], en: [organisational development, organizational development]}
+  - {de: [Coaching], en: [coaching]}
+  - {de: [Betriebsrat], en: [works council]}
+  - {de: [Arbeitnehmerbeziehungen], en: [employee relations]}
+  - {de: [Vertrieb], en: [sales]}
+  - {de: [Kundenberatung], en: [customer advice, customer consulting]}
+  - {de: [Account Management, Kundenbetreuung], en: [account management]}
+  - {de: [Key Account Management], en: [key account management]}
+  - {de: [Customer Success], en: [customer success]}
+  - {de: [Kaltakquise], en: [cold calling]}
+  - {de: [Lead-Generierung, Leadgenerierung], en: [lead generation]}
+  - {de: [Business Development, Geschäftsentwicklung], en: [business development]}
+  - {de: [Verhandlungsführung], en: [negotiation]}
+  - {de: [Marketing], en: [marketing]}
+  - {de: [Online-Marketing, Onlinemarketing], en: [online marketing]}
+  - {de: [Performance Marketing], en: [performance marketing]}
+  - {de: [Social-Media-Marketing, Social Media Marketing], en: [social media marketing]}
+  - {de: [Content Marketing], en: [content marketing]}
+  - {de: [Suchmaschinenoptimierung, SEO], en: [search engine optimisation, SEO]}
+  - {de: [Suchmaschinenwerbung, "!SEA"], en: [search engine advertising, "!SEA"]}
+  - {de: [Conversion-Optimierung], en: [conversion optimisation, conversion rate optimization]}
+  - {de: [Markenführung, Markenmanagement], en: [brand management]}
+  - {de: [Marktforschung], en: [market research, consumer research]}
+  - {de: [E-Commerce], en: [e-commerce]}
+  - {de: [Community Management], en: [community management]}
+  - {de: [UX Research, Nutzerforschung], en: [UX research, user research]}
+  - {de: [Usability-Tests], en: [usability testing, usability tests]}
+  - {de: [Prototyping], en: [prototyping]}
+  - {de: [Produktentdeckung], en: [product discovery]}
+  - {de: [Einkauf, strategischer Einkauf], en: [procurement, purchasing, strategic purchasing]}
+  - {de: [Lieferantenmanagement], en: [supplier management]}
+  - {de: [Vertragsrecht], en: [contract law]}
+  - {de: [Incoterms], en: [Incoterms]}
+  - {de: [Total Cost of Ownership, TCO], en: [total cost of ownership, TCO]}
+  - {de: [Supply Chain Management], en: [supply chain management]}
+  - {de: [Demand Planning, Bedarfsplanung], en: [demand planning]}
+  - {de: [S&OP], en: [S&OP, sales and operations planning]}
+  - {de: [Logistik], en: [logistics]}
+  - {de: [Disposition], en: [dispatching, scheduling]}
+  - {de: [Tourenplanung], en: [route planning]}
+  - {de: [Lagerverwaltung, Lagerwirtschaft], en: [warehouse management]}
+  - {de: [Bestandsmanagement], en: [inventory management]}
+  - {de: [Kapazitätsplanung], en: [capacity planning]}
+  - {de: ["!GDP", Good Distribution Practice], en: ["!GDP", Good Distribution Practice]}
+  - {de: [GMP], en: [GMP, Good Manufacturing Practice]}
+  - {de: [GLP], en: [GLP, Good Laboratory Practice]}
+  - {de: [ICH-GCP], en: [ICH-GCP, Good Clinical Practice]}
+  - {de: [Arzneimittelgesetz, AMG], en: [German drug law, AMG]}
+  - {de: [Instandhaltung], en: [maintenance]}
+  - {de: [Wartung], en: [servicing]}
+  - {de: [Hydraulik], en: [hydraulics]}
+  - {de: [Pneumatik], en: [pneumatics]}
+  - {de: [Elektrotechnik], en: [electrical engineering]}
+  - {de: [SPS-Programmierung, SPS], en: [PLC programming, PLC]}
+  - {de: [Inbetriebnahme], en: [commissioning]}
+  - {de: [Robotik], en: [robotics]}
+  - {de: [Konstruktion], en: [mechanical design]}
+  - {de: [CAD], en: [CAD, 3D CAD]}
+  - {de: [FEM, Finite-Elemente-Methode], en: [FEM, finite element method]}
+  - {de: [FMEA], en: [FMEA]}
+  - {de: [ISO 9001], en: [ISO 9001]}
+  - {de: [ISO 13485], en: [ISO 13485]}
+  - {de: [ISO 14001], en: [ISO 14001]}
+  - {de: [ISO 27001], en: [ISO 27001]}
+  - {de: [ISO 8583], en: [ISO 8583]}
+  - {de: [IATF 16949], en: [IATF 16949]}
+  - {de: [PCI DSS], en: [PCI DSS]}
+  - {de: [GD&T, Form- und Lagetolerierung], en: [GD&T]}
+  - {de: [Toleranzanalyse], en: [tolerance analysis]}
+  - {de: [Schweißen], en: [welding]}
+  - {de: [BIM], en: [BIM, building information modelling]}
+  - {de: [VOB], en: [VOB]}
+  - {de: [HOAI], en: [HOAI]}
+  - {de: [Baurecht], en: [construction law]}
+  - {de: [Qualitätsmanagement], en: [quality management]}
+  - {de: [Qualitätssicherung], en: [quality assurance]}
+  - {de: [Risikomanagement], en: [risk management]}
+  - {de: [Compliance], en: [compliance]}
+  - {de: [Datenschutz], en: [data protection]}
+  - {de: [ITIL], en: [ITIL]}
+  - {de: [EDI], en: [EDI]}
+  - {de: [Customizing], en: [customizing]}
+  - {de: [Intensivpflege], en: [intensive care nursing]}
+  - {de: [Pflegedokumentation], en: [nursing documentation]}
+  - {de: [Wundversorgung], en: [wound care]}
+  - {de: [Blutentnahme, Blutentnahmen], en: [blood sampling]}
+  - {de: [Zellkultur], en: [cell culture]}
+  - {de: [Durchflusszytometrie], en: [flow cytometry]}
+  - {de: [ELISA], en: [ELISA, ELISAs]}
+  - {de: [qPCR], en: [qPCR]}
+  - {de: [CRISPR], en: [CRISPR]}
+  - {de: [Lehre], en: [teaching]}
+  - {de: [wissenschaftliches Arbeiten], en: [academic writing, scientific work]}
+  - {de: [Publikationen], en: [publications]}
+  - {de: [Drittmittelanträge, Förderanträge], en: [grant proposals, grant writing]}
+  - {de: [Führerschein Klasse B, Führerschein B], en: [driving licence, driver's license]}
+  - {de: [Führerschein Klasse C, Führerschein C], en: [truck driving licence]}
+  - {de: [Führerschein Klasse CE, Führerschein CE, Klasse CE], en: [CE licence]}
+  - {de: [Führerschein Klasse D, Führerschein D], en: [bus driving licence]}
+  - {de: [Staplerschein], en: [forklift licence]}
+  - {de: [Reisebereitschaft], en: [willingness to travel, travel]}
+  - {de: [Schichtdienst, Schichtarbeit], en: [shift work]}
+  - {de: [Rufbereitschaft], en: [on-call duty, on-call, on-call rotation]}
+
+soft:
+  - {de: [Kommunikationsstärke, Kommunikationsfähigkeit, Kommunikationsgeschick], en: [communication skills]}
+  - {de: [Teamfähigkeit, Teamgeist, teamfähig], en: [teamwork, team player, team spirit]}
+  - {de: [Belastbarkeit, belastbar], en: [resilience, resilient]}
+  - {de: [Empathie], en: [empathy]}
+  - {de: [Zuverlässigkeit, zuverlässig], en: [reliability, reliable]}
+  - {de: [Sorgfalt, sorgfältig, Genauigkeit], en: [accuracy, attention to detail, accurate, detail-oriented]}
+  - {de: [Eigeninitiative], en: [initiative]}
+  - {de: [Selbstständigkeit, selbstständige Arbeitsweise, Selbständigkeit, selbstständig], en: [independence, independent working, work independently]}
+  - {de: [strukturierte Arbeitsweise, strukturiert], en: [structured way of working, structured]}
+  - {de: [Kreativität, kreativ], en: [creativity, creative]}
+  - {de: [analytisches Denkvermögen, analytisches Denken], en: [analytical thinking, analytical skills]}
+  - {de: [Verhandlungsgeschick], en: [negotiation skills]}
+  - {de: [Durchsetzungsvermögen, Durchsetzungsfähigkeit], en: [assertiveness]}
+  - {de: [Organisationstalent, Organisationsfähigkeit], en: [organisational skills, organizational skills, well organised, well organized, organised]}
+  - {de: [Führungsstärke, Führungskompetenz], en: [leadership skills]}
+  - {de: [Problemlösungskompetenz], en: [problem-solving skills, problem solving]}
+  - {de: [Diskretion], en: [discretion]}
+  - {de: [Kundenorientierung], en: [customer focus, customer orientation]}
+  - {de: [unternehmerisches Denken], en: [entrepreneurial thinking]}
+  - {de: [Präsentationsfähigkeit, Präsentation], en: [presentation skills]}
+  - {de: [Freundlichkeit, freundlich], en: [friendliness, friendly]}
+  - {de: [Geduld], en: [patience]}
+  - {de: [Zahlenaffinität], en: [affinity for numbers]}
+  - {de: [Neugier, neugierig], en: [curiosity, curious]}
+  - {de: [Hands-on-Mentalität], en: [hands-on mentality, hands-on attitude]}
+  - {de: [sicheres Auftreten], en: [confident manner, confident appearance]}
+  - {de: [Lernbereitschaft], en: [willingness to learn, coachable]}
+  - {de: [Kommunikationsfreude], en: [communicator, good communicator]}
+  - {de: [Lösungsorientierung, lösungsorientiert], en: [solution-oriented, solution-oriented mindset]}
+  - {de: [Präzision, präzise], en: [precise, precision]}
+
+never:
+  de: [Erfahrung, Berufserfahrung, Kenntnisse, Kenntnis, Grundkenntnisse, Know-how, Fähigkeit, Fähigkeiten, Bereich,
+       Aufgabe, Aufgaben, Profil, Unternehmen, Team, Kollegen, Kolleginnen, Kolleg:innen, Mitarbeitende, Möglichkeit,
+       Umfeld, Freude, Spaß, Interesse, Leidenschaft, Begeisterung, Lust, Motivation, Bewerbung, Stelle, Position,
+       Job, Rolle, Standort, Gehalt, Vergütung, Urlaub, Urlaubstage, Benefits, Homeoffice, Vollzeit, Teilzeit,
+       Einarbeitung, Weiterbildung, Fortbildung, Weiterbildungsbudget, Lernbudget, JobRad, Jobrad, Jobticket,
+       Deutschlandticket, Firmenwagen, Dienstwagen, Kantine, Betriebsrestaurant, Altersvorsorge, Altersversorgung,
+       Urlaubsgeld, Weihnachtsgeld, Bonus, Gleitzeit, Sabbatical, Kita, Hund, Obst, Kaffee, Ansprechpartner,
+       Ansprechpartnerin, Lebenslauf, Anschreiben, Unterlagen, Kennziffer, Quereinsteiger,
+       Berufsanfänger, Abschluss, Studium, Ausbildung, Wort, Schrift, Niveau, Muss, Plus, Vorteil, Voraussetzung,
+       Umgang, Arbeitsweise, Zusammenarbeit, Herausforderung, Verantwortung, Mitarbeit, Mitwirkung, Unterstützung,
+       Bereitschaft, Tool, Tools, Kunde, Kunden, Kundinnen, Menschen, Personen, Ergebnisse, Themen, Projekte,
+       Anforderungen, Rahmen, Basis, Woche, Monat, Jahr, Jahre, Std, Stunden, Tag, Tage, Uhr, Ort, IHK, Klasse,
+       # ATS Match 2 (2026-12-08): places and generic words, never a skill on their own.
+       Europa, Asien, Deutschland, Nordhessen, Plan, Werk, Modul, Module, Modulen, Kommunen]
+  en: [experience, knowledge, skill, skills, ability, abilities, understanding, familiarity, proficiency, background,
+       role, position, job, team, teams, company, opportunity, environment, culture, people, colleagues, degree,
+       salary, bonus, benefits, perks, vacation, holiday, leave, pension, equity, shares, ESOP, VSOP, OTE,
+       commission, canteen, lunch, gym, laptop, hardware, budget, voucher, relocation, visa, sponsorship, office,
+       remote, hybrid, home office, full-time, part-time, permanent, CV, cover letter, application, applicant,
+       contact, plus, bonus, advantage, must, requirement, requirements, way, part, years, year, months, hours,
+       week, day, days, level, field, fields, area, areas, tool, tools, things, stuff, everything, something,
+       customers, clients, users, partners, stakeholders, results, insights, impact, work, mission, chance,
+       growth, ownership, mindset, passion, interest, fun, data, development, product, products, cooperation,
+       actions, tech, point, venues, success, volume, conversations, targets, things, market, management,
+       queries, students,
+       # ATS Match 2 (2026-12-08): generic words of English ads and places, never a skill on their own.
+       services, solutions, projects, rollout, fixes, findings, squads, meetings, subsidiaries, parent, entity, stack,
+       site, sites, clusters, creation, Germany, Europe, Asia, DACH]
+
+never_phrases:
+  # Never a keyword, however written: unions and collective agreements, benefits, legal text.
+  - IG Metall
+  - IG BCE
+  - ver.di
+  - Urban Sports Club
+  - EGYM Wellpass
+  - Corporate Benefits
+  - Hansefit
+  - Deutschlandticket Job
+  - BahnCard 100
+  - BahnCard 50
+  - track record
+
+titles:
+  # Title words: never a skill on their own ("Analyst", "Manager"). Gendered endings are removed before the check.
+  de: [Analyst, Analystin, Berater, Beraterin, Entwickler, Entwicklerin, Ingenieur, Ingenieurin, Manager, Managerin,
+       Referent, Referentin, Sachbearbeiter, Sachbearbeiterin, Assistent, Assistentin, Leiter, Leiterin, Teamleiter,
+       Projektleiter, Projektleiterin, Werkstudent, Werkstudentin, Praktikant, Praktikantin, Praktikum,
+       Pflichtpraktikum, Trainee, Mitarbeiter, Mitarbeiterin, Spezialist, Spezialistin, Koordinator, Controller,
+       Controllerin, Einkäufer, Einkäuferin, Disponent, Disponentin, Buchhalter, Buchhalterin, Finanzbuchhalter,
+       Finanzbuchhalterin, Fachkraft, Pflegefachkraft, Techniker, Technikerin, Elektroniker, Elektronikerin,
+       Industriemechaniker, Mechatroniker, Doktorand, Doktorandin, Wissenschaftler, Wissenschaftlerin, Experte,
+       Expertin, Generalist, Generalistin, Kaufmann, Kauffrau, Fachangestellte, Fachangestellter, Junior, Senior,
+       Lead, Leitung, Head, Volontär, Aushilfe, Hilfskraft]
+  en: [analyst, scientist, engineer, developer, manager, consultant, specialist, associate, assistant, coordinator,
+       director, head, lead, principal, senior, junior, intern, internship, trainee, student, working student,
+       representative, executive, officer, partner, generalist, technician, researcher, accountant, planner,
+       architect, administrator, owner, designer, recruiter, advisor, expert, CRA, SDR]

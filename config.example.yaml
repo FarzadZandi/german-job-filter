@@ -1,0 +1,50 @@
+# Optional technical settings. Copy this file to config.yaml only if you want to change one of them.
+# Your search itself (towns, kinds of jobs, CV families) is in my_search.yaml: run "jobfilter setup".
+search_path: "my_search.yaml"
+
+# Use a finished scoring dictionary instead of my_search.yaml, for example examples/keywords_ten_families.json.
+# You then pass searches with --url or --urls-file.
+# keywords_path: "examples/keywords_ten_families.json"
+# contact_email: "you@example.com"
+
+# More sources (optional). See companies.example.yaml. The CSV needs the columns title, company, location,
+# description and url.
+# companies_path: "companies.yaml"
+# import_csv: "my_jobs.csv"
+
+cache_dir: "cache"
+database_path: "seen.sqlite"
+output_dir: "out"
+
+# Polite per-host network pacing.
+min_delay: 2.5
+max_delay: 6.0
+long_pause_every: 25
+long_pause_min: 15.0
+long_pause_max: 30.0
+
+# Independent pacing between advertisements, including cached pages.
+position_delay_min: 3.0
+position_delay_max: 5.0
+position_batch_size_min: 50
+position_batch_size_max: 100
+position_batch_pause_min: 60.0
+position_batch_pause_max: 120.0
+
+max_retries: 3
+request_timeout: 30.0
+
+# Zero means unlimited.
+max_ads: 0
+max_pages: 0
+
+# Prefer the public BA JSON endpoint, with safe HTML fallback.
+arbeitsagentur_use_api: true
+
+thresholds:
+  priority: 12
+  review: 6
+
+user_agents:
+  - "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+  - "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15"

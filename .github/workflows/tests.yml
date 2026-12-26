@@ -1,0 +1,58 @@
+name: tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest -q
+
+  # Starts the program the way a person does and checks that the setup page answers. No job site is contacted.
+  start-files:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start (Windows).bat
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process -FilePath ".\Start (Windows).bat" -RedirectStandardOutput start.log -RedirectStandardError error.log
+          $url = $null
+          foreach ($i in 1..60) {
+            Start-Sleep 5
+            $text = Get-Content start.log -Raw -ErrorAction SilentlyContinue
+            if ($text -match 'http://127\S+') { $url = $Matches[0]; break }
+          }
+          Get-Content start.log, error.log
+          if (-not $url) { exit 1 }
+          $page = Invoke-WebRequest $url -UseBasicParsing
+          if ($page.Content -notmatch 'Your jobs') { exit 1 }
+      - name: Start (Mac).command
+        if: runner.os == 'macOS'
+        run: |
+          "./Start (Mac).command" > start.log 2>&1 < /dev/null &
+          for i in $(seq 60); do
+            sleep 5
+            url=$(grep -oE 'http://127[^ ]+' start.log | head -1 || true)
+            [ -n "$url" ] && break
+          done
+          cat start.log
+          curl -fsS "$url" | grep -q 'Your jobs'

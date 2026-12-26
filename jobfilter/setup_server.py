@@ -1,0 +1,307 @@
+"""The setup page: a small web page served only to this computer (127.0.0.1), with a key that only the page knows."""
+from __future__ import annotations
+
+import base64
+import binascii
+import json
+import os
+import re
+import secrets
+import signal
+import subprocess
+import sys
+import threading
+import webbrowser
+from dataclasses import asdict
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.resources import files
+from pathlib import Path
+from typing import Any
+
+import yaml
+from openpyxl import load_workbook
+
+from .adapters.base import JobAd
+from .adapters.careerpage import employment_words
+from .adapters.joblink import link_source
+from .checks import apply
+from .config import Config
+from .export import MARKET_NAME, ScoredJob, write_outputs
+from .geography import enrich_location
+from .profile import FORMATS, GERMAN_LEVELS, LEVELS, MAX_PLACES, RADII, Profile, ProfileError
+from .jobwords import read_job
+from .scoring import MAX_FAMILIES, score_text
+from .suggest import UnreadableCV, read_cv, suggest
+
+MAX_REQUEST = 15 * 1024 * 1024
+RESULT_LISTS = ("PRIORITY", "REVIEW", "DE Required")
+RESULT_COLUMNS = ("title", "employer", "location", "distance_km", "score", "url", "must_have", "posted", "other_flags")
+RESULT_LIMIT = 25
+MAX_LINKS = 50
+
+
+def _lines(value: object) -> list[str]:
+    return [line.strip() for line in re.split(r"[\n,;]", str(value or "")) if line.strip()]
+
+
+def _rows(path: Path) -> list[tuple[str, dict[str, Any]]]:
+    if not path.exists():
+        return []
+    book = load_workbook(path, read_only=True)
+    try:
+        found = []
+        for sheet in book.worksheets:
+            lines = sheet.iter_rows(values_only=True)
+            header = [str(value) for value in next(lines, ())]
+            found += [(sheet.title, dict(zip(header, line))) for line in lines]
+        return found
+    finally:
+        book.close()
+
+
+class SearchRun:
+    """One search at a time, in its own process, so the page stays usable."""
+
+    def __init__(self, config_path: Path, output_dir: Path) -> None:
+        self.config_path, self.log = config_path, output_dir / "last_run.log"
+        self.process: subprocess.Popen | None = None
+
+    @property
+    def running(self) -> bool:
+        return self.process is not None and self.process.poll() is None
+
+    def start(self, *command: str) -> None:
+        if self.running:
+            raise ProfileError("A search is already running.")
+        self.log.parent.mkdir(parents=True, exist_ok=True)
+        options: dict[str, Any] = {}
+        if os.name == "nt":
+            options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        with self.log.open("w", encoding="utf-8") as handle:
+            self.process = subprocess.Popen(
+                [sys.executable, "-m", "jobfilter", "--config", str(self.config_path), *command],
+                stdout=handle, stderr=subprocess.STDOUT, cwd=self.config_path.parent,
+                env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}, **options)
+
+    def stop(self) -> None:
+        if self.running and self.process:
+            self.process.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGINT)
+
+    def state(self) -> dict[str, Any]:
+        lines = self.log.read_text(encoding="utf-8", errors="replace").splitlines() if self.log.exists() else []
+        code = self.process.poll() if self.process else None
+        return {"running": self.running, "started": self.process is not None, "ok": code == 0 if code is not None else None,
+                "lines": lines[-200:]}
+
+
+class SetupApp:
+    def __init__(self, config: Config, config_path: Path) -> None:
+        self.config, self.key = config, secrets.token_urlsafe(24)
+        self.run = SearchRun(config_path, config.output_dir)
+
+    def state(self, _: dict[str, Any]) -> dict[str, Any]:
+        profile, problem = None, ""
+        if self.config.search_path.exists():
+            try:
+                profile = asdict(Profile.load(self.config.search_path))
+            except ProfileError as error:
+                problem = f"{self.config.search_path.name} has a problem: {error} Saving here replaces it."
+        return {"profile": profile, "problem": problem, "results": str(self.config.output_dir),
+                "choices": {"formats": list(FORMATS), "german": list(GERMAN_LEVELS), "levels": list(LEVELS),
+                            "radii": list(RADII), "max_places": MAX_PLACES, "max_families": MAX_FAMILIES}}
+
+    def save(self, data: dict[str, Any]) -> dict[str, Any]:
+        profile = Profile.from_dict(data["profile"])
+        if "@" not in profile.contact_email or " " in profile.contact_email:
+            raise ProfileError("Enter your e-mail address. It is sent to the job sites so they can reach you.")
+        profile.save(self.config.search_path)
+        unknown = [place.town for place in profile.places if enrich_location(place.town, place.town).distance_km is None]
+        return {"searches": len(profile.searches()), "unknown_towns": unknown}
+
+    def guide(self, data: dict[str, Any]) -> dict[str, Any]:
+        """The whole prompt: the person's choice, their job names, their present profile and START_HERE.md."""
+        names = _lines(data.get("job_names"))
+        head = ["Follow the instructions below for the assistant. My CV is attached.",
+                f"I want: {'one CV' if data.get('one_cv') else 'CV families'}",
+                f"Job names I have in mind: {', '.join(names) or 'none'}"]
+        if data.get("profile"):
+            present = {key: value for key, value in asdict(Profile.from_dict(data["profile"])).items() if key != "contact_email"}
+            head += ["", "This is my present profile. Update it:", "", "```yaml",
+                     yaml.safe_dump(present, allow_unicode=True, sort_keys=False, width=110).strip(), "```"]
+        guide = files("jobfilter").joinpath("data/START_HERE.md").read_text(encoding="utf-8")
+        return {"text": "\n".join([*head, "", "---", "", guide[guide.index("# Instructions for the assistant"):]])}
+
+    def one_cv(self, data: dict[str, Any]) -> dict[str, Any]:
+        """One family straight from one CV, without an assistant. The other settings stay as they are."""
+        profile = Profile.from_cv(self.cv(data), _lines(data.get("job_names")))
+        if isinstance(data.get("settings"), dict):
+            kept = {key: value for key, value in data["settings"].items() if key not in {"families", "tools"}}
+            profile = Profile.from_dict({**kept, "tools": profile.tools, "families": asdict(profile)["families"]})
+        return {"profile": asdict(profile)}
+
+    def job_names(self, data: dict[str, Any]) -> dict[str, Any]:
+        profile = Profile.from_dict(data["profile"])
+        placed = profile.add_job_names(_lines(data.get("job_names")), str(data.get("family") or "").strip())
+        return {"profile": asdict(profile), "placed": placed}
+
+    def read_answer(self, data: dict[str, Any]) -> dict[str, Any]:
+        return {"profile": asdict(Profile.from_answer(str(data.get("text", ""))))}
+
+    def results(self, _: dict[str, Any]) -> dict[str, Any]:
+        """The jobs found so far, by CV family, best first."""
+        families: dict[str, dict[str, Any]] = {}
+        for name in ("jobs_vollzeit.xlsx", "jobs_other.xlsx"):
+            for sheet, row in _rows(self.config.output_dir / name):
+                if sheet in RESULT_LISTS and row.get("primary_cv_family"):
+                    family = families.setdefault(str(row["primary_cv_family"]), {"jobs": [], "total": 0, "asked": []})
+                    family["total"] += 1
+                    family["jobs"].append({key: row.get(key) for key in RESULT_COLUMNS} | {"list": sheet})
+        for _, row in _rows(self.config.output_dir / MARKET_NAME):
+            family = families.get(str(row.get("cv_family")))
+            if family and row.get("in_profile") == "no" and int(row.get("jobs") or 0) >= 2 and len(family["asked"]) < 12:
+                family["asked"].append({"keyword": row["keyword"], "jobs": row["jobs"]})
+        for family in families.values():
+            family["jobs"].sort(key=lambda job: (RESULT_LISTS.index(job["list"]), -float(job["score"] or 0)))
+            family["jobs"] = family["jobs"][:RESULT_LIMIT]
+        return {"families": dict(sorted(families.items()))}
+
+    def cv(self, data: dict[str, Any]) -> dict[str, Any]:
+        try:
+            content = base64.b64decode(str(data.get("content", "")), validate=True)
+        except binascii.Error as error:
+            raise ProfileError("The file did not arrive completely. Try again.") from error
+        return suggest(read_cv(str(data.get("name", "")), content))
+
+    def start(self, data: dict[str, Any]) -> dict[str, Any]:
+        if not self.config.search_path.exists():
+            raise ProfileError("Save your search first.")
+        try:
+            limit = int(data.get("max_ads", 50))
+        except (TypeError, ValueError) as error:
+            raise ProfileError("The number of ads must be a whole number.") from error
+        if limit < 0:
+            raise ProfileError("The number of ads must be 0 (all) or more.")
+        self.run.start("run", "--max-ads", str(limit))
+        return self.run.state()
+
+    def add_links(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Read jobs the person found, given as links, in the same way as a search."""
+        if not self.config.search_path.exists():
+            raise ProfileError("Save your search first.")
+        links = [line.strip() for line in str(data.get("links") or "").splitlines() if line.strip()]
+        if not links or len(links) > MAX_LINKS:
+            raise ProfileError(f"Paste 1 to {MAX_LINKS} links, one per line.")
+        for link in links:
+            link_source(link)
+        self.run.start("add", "--", *links)
+        return self.run.state()
+
+    def add_text(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Match one ad whose text the person pasted."""
+        if not self.config.search_path.exists():
+            raise ProfileError("Save your search first.")
+        if self.run.running:
+            raise ProfileError("A search is running. Add the job when it has finished.")
+        title, employer, town, url, text = (str(data.get(key) or "").strip() for key in ("title", "employer", "town", "url", "text"))
+        if not title or not employer or len(text) < 40:
+            raise ProfileError("Fill in the job title, the employer and the text of the ad.")
+        if url:
+            link_source(url)
+        profile = Profile.load(self.config.search_path)
+        keywords = profile.dictionary()
+        kind = employment_words(None, text) or ("Vollzeit" if "vollzeit" in profile.formats else "")
+        ad = JobAd(url, title, employer, town, full_text=text, employment_type=kind)
+        result = apply(score_text(title, text, keywords, self.config.thresholds, employment_type=kind), title, employer, text,
+                       keywords, added=True)
+        write_outputs([ScoredJob(ad, "added", result, read_job(text, title, employer, keywords))], self.config.output_dir,
+                      keywords=keywords, home=profile.home)
+        return {"family": result.primary_cv_family, "list": result.band}
+
+    def stop(self, _: dict[str, Any]) -> dict[str, Any]:
+        self.run.stop()
+        return self.run.state()
+
+    def progress(self, _: dict[str, Any]) -> dict[str, Any]:
+        return self.run.state()
+
+    def folder(self, _: dict[str, Any]) -> dict[str, Any]:
+        self.config.output_dir.mkdir(parents=True, exist_ok=True)
+        if os.name == "nt":
+            os.startfile(self.config.output_dir)  # type: ignore[attr-defined]
+        else:
+            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(self.config.output_dir)])
+        return {}
+
+
+ACTIONS = ("state", "save", "guide", "read_answer", "one_cv", "job_names", "results", "cv", "start", "add_links", "add_text", "stop", "progress", "folder")
+
+
+def _handler(app: SetupApp) -> type[BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_: object) -> None:
+            pass
+
+        def _send(self, status: int, body: bytes, kind: str) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", f"{kind}; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
+                             "script-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _json(self, status: int, data: dict[str, Any]) -> None:
+            self._send(status, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json")
+
+        def _local(self) -> bool:
+            port = self.server.server_address[1]
+            return self.headers.get("Host", "") in {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+        def do_GET(self) -> None:  # noqa: N802
+            if not self._local() or self.path != f"/?key={app.key}":
+                return self._json(404, {"error": "Open the page with the address the program printed."})
+            page = files("jobfilter").joinpath("data/setup.html").read_text(encoding="utf-8")
+            self._send(200, page.replace("__KEY__", app.key).encode("utf-8"), "text/html")
+
+        def do_POST(self) -> None:  # noqa: N802
+            name = self.path.removeprefix("/api/")
+            if not self._local() or not secrets.compare_digest(self.headers.get("X-Key", ""), app.key) or name not in ACTIONS:
+                return self._json(403, {"error": "Not allowed."})
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if size > MAX_REQUEST:
+                    self.close_connection = True
+                    return self._json(413, {"error": "This file is too large."})
+                data = json.loads(self.rfile.read(size) or b"{}")
+                if not isinstance(data, dict):
+                    raise ProfileError("Unexpected request.")
+                self._json(200, getattr(app, name)(data))
+            except (ProfileError, UnreadableCV) as error:
+                self._json(400, {"error": str(error)})
+            except (ValueError, KeyError, TypeError, OSError) as error:
+                self._json(400, {"error": f"That did not work: {error}"})
+
+    return Handler
+
+
+def make_server(config: Config, config_path: Path, port: int = 0) -> tuple[ThreadingHTTPServer, SetupApp, str]:
+    app = SetupApp(config, config_path)
+    server = ThreadingHTTPServer(("127.0.0.1", port), _handler(app))
+    return server, app, f"http://127.0.0.1:{server.server_address[1]}/?key={app.key}"
+
+
+def serve(config: Config, config_path: Path, *, port: int = 0, open_browser: bool = True) -> None:
+    server, app, address = make_server(config, config_path, port)
+    print(f"Setup page: {address}\nKeep this window open. Press Ctrl+C to close the setup.", flush=True)
+    if open_browser:
+        threading.Timer(0.4, webbrowser.open, (address,)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        app.run.stop()
+        server.server_close()

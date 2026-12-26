@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "german-job-filter"
+version = "2.0.0"
+description = "Find and sort jobs in Germany by your own CV families"
+requires-python = ">=3.11"
+dependencies = [
+  "requests>=2.31",
+  "beautifulsoup4>=4.12",
+  "lxml>=5.0",
+  "openpyxl>=3.1",
+  "PyYAML>=6.0",
+  "countrystatecity-countries>=1.0.5",
+  "geopy>=2.4",
+  "pypdf>=4.0",
+  "simplemma>=1.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+jobfilter = "jobfilter.__main__:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools.packages.find]
+include = ["jobfilter*"]
+
+[tool.setuptools.package-data]
+jobfilter = ["data/*"]
+

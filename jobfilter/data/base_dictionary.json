@@ -1,0 +1,352 @@
+{
+ "_meta": {
+  "name": "Neutral base: German language, seniority and format rules without any profession",
+  "version": "3.0"
+ },
+ "employment_gate": {
+  "required_title_terms": [],
+  "required_body_strong_terms": [],
+  "structured_types_allowed": [],
+  "structured_types_not_target": [],
+  "format_flag_terms": []
+ },
+ "hard_exclusion": {
+  "language_de_high": {
+   "reason": "german_c1_c2_or_native_required",
+   "terms": [
+    "sehr gute deutschkenntnisse",
+    "sehr gutes deutsch",
+    "sehr gute kenntnisse der deutschen sprache",
+    "verhandlungssichere deutschkenntnisse",
+    "verhandlungssicheres deutsch",
+    "deutsch auf muttersprachniveau",
+    "muttersprachliche deutschkenntnisse",
+    "deutschkenntnisse c1",
+    "deutschkenntnisse c2",
+    "deutsch c1",
+    "deutsch c2",
+    "fliessende deutschkenntnisse",
+    "fliessendes deutsch",
+    "fliessend deutsch",
+    "exzellente deutschkenntnisse",
+    "hervorragende deutschkenntnisse",
+    "hervorragendes deutsch",
+    "sehr gut auf deutsch",
+    "fluent in german",
+    "fluency in german",
+    "german fluency",
+    "business fluent german",
+    "business fluent in german",
+    "native-level german",
+    "near-native german",
+    "professional proficiency in german",
+    "full professional proficiency in german",
+    "excellent command of german",
+    "fluent german",
+    "native german",
+    "german c1",
+    "german c2"
+   ]
+  },
+  "commercial_title_roles": {
+   "reason": "excluded_einkauf_seller_or_sales_role",
+   "terms": []
+  },
+  "technical_support_title_roles": {
+   "reason": "excluded_technical_support_role",
+   "terms": [],
+   "all_term_sets": []
+  },
+  "senior_title_roles": {
+   "reason": "excluded_senior_or_leadership_role",
+   "terms": [
+    "senior",
+    "principal",
+    "director",
+    "head of",
+    "chief ",
+    "vice president",
+    "team lead",
+    "tech lead",
+    "group leader",
+    "research group leader",
+    "lead developer",
+    "lead engineer",
+    "lead architect",
+    "lead consultant",
+    "lead data scientist",
+    "lead analyst",
+    "leitender",
+    "leitende",
+    "teamleiter",
+    "teamleiterin",
+    "teamleitung",
+    "team lead",
+    "gruppenleiter",
+    "gruppenleitung",
+    "bereichsleiter",
+    "bereichsleitung",
+    "abteilungsleiter",
+    "abteilungsleitung",
+    "stabsstellenleitung",
+    "leiter*in",
+    "leiter:in",
+    "niederlassungsleiter",
+    "standortleiter"
+   ],
+   "patterns": [
+    "^staff\\s",
+    "^lead\\s",
+    "(?:^|[\\s(/-])(?:abteilungsleitung|stabsstellenleitung)(?:$|[\\s)/:-])",
+    "(?:^|[\\s(/-])leiter(?:\\*in|:in|in)?(?:$|[\\s)/:-])",
+    "(?:^|[\\s(/-])leitung(?:$|[\\s)/:-])"
+   ],
+   "exception_patterns": [
+    "\\b(?:assistenz|assistent\\w*|referent\\w*|sachbearbeit\\w*|sekretaer\\w*|mitarbeiter\\w*)\\b.*?\\b(?:der|des)\\s+(?:[a-z0-9]+\\s+)?[a-z0-9-]*leitung\\b"
+   ]
+  },
+  "pure_it_title_roles": {
+   "reason": "excluded_pure_software_it_role",
+   "all_term_sets": [],
+   "patterns": [],
+   "terms": []
+  },
+  "academic_title_roles": {
+   "reason": "academic_research_or_professorship_role",
+   "terms": [
+    "doktorand",
+    "doktorandin",
+    "doctoral candidate",
+    "doctoral researcher",
+    "phd candidate",
+    "phd student",
+    "promotionsstelle",
+    "professor",
+    "professorin",
+    "professur",
+    "juniorprofessor",
+    "wissenschaftlicher mitarbeiter",
+    "wissenschaftliche mitarbeiterin",
+    "wissenschaftliche mitarbeiter",
+    "wissenschaftliche/r mitarbeiter",
+    "wissenschaftliche*r mitarbeiter",
+    "akademische*r mitarbeiter",
+    "akademischer mitarbeiter",
+    "akademische mitarbeiterin",
+    "academic researcher",
+    "research associate",
+    "research fellow",
+    "researcher in ",
+    "postdoc",
+    "postdoctoral researcher"
+   ]
+  },
+  "excluded_title_roles": {
+   "reason": "excluded_profession_by_person",
+   "terms": [],
+   "patterns": []
+  }
+ },
+ "priority_title_evidence": {
+  "terms": []
+ },
+ "marketing_talking_exclusion": {
+  "title_terms": [],
+  "talking_terms": [],
+  "reason": "marketing_outreach_without_family_evidence"
+ },
+ "relevance_gate": {
+  "uncertain": "review"
+ },
+ "cv_families": {},
+ "analysis_task": {
+  "weight": 3,
+  "terms": []
+ },
+ "methods": {
+  "weight": 3,
+  "terms": []
+ },
+ "tools_strong": {
+  "weight": 2,
+  "terms": []
+ },
+ "tools_basic_or_adjacent": {
+  "weight": 1,
+  "terms": []
+ },
+ "context_bonus": {
+  "weight": 2,
+  "terms": []
+ },
+ "title_boost": {
+  "weight": 4,
+  "terms": []
+ },
+ "kill_conditional": {
+  "rule": "title_match AND no_strong_cv_family_hit_in_body AND no_analysis_task_hit_in_body",
+  "thesis_trainee_title": [
+   "bachelorarbeit",
+   "masterarbeit",
+   "abschlussarbeit",
+   "thesis"
+  ],
+  "unwanted": []
+ },
+ "penalty": {
+  "language_de_high": {
+   "value": -5,
+   "flag": "GERMAN C1+ / NATIVE-LEVEL",
+   "terms": [
+    "sehr gute deutschkenntnisse",
+    "sehr gutes deutsch",
+    "verhandlungssichere deutschkenntnisse",
+    "verhandlungssicheres deutsch",
+    "deutsch auf muttersprachniveau",
+    "muttersprachliche deutschkenntnisse",
+    "deutschkenntnisse c1",
+    "deutschkenntnisse c2",
+    "deutsch c1",
+    "deutsch c2",
+    "fliessende deutschkenntnisse",
+    "fliessendes deutsch",
+    "fliessend deutsch",
+    "exzellente deutschkenntnisse",
+    "hervorragende deutschkenntnisse",
+    "hervorragendes deutsch",
+    "sehr gut auf deutsch",
+    "fluent in german",
+    "fluency in german",
+    "german fluency",
+    "business fluent german",
+    "business fluent in german",
+    "native-level german",
+    "near-native german",
+    "professional proficiency in german",
+    "full professional proficiency in german",
+    "excellent command of german",
+    "fluent german",
+    "native german",
+    "german c1",
+    "german c2"
+   ]
+  },
+  "language_de_medium": {
+   "value": -1,
+   "flag": "GERMAN B2 / GOOD GERMAN",
+   "terms": [
+    "gute deutschkenntnisse",
+    "deutschkenntnisse b2",
+    "deutsch b2",
+    "good german",
+    "german b2",
+    "working knowledge of german"
+   ]
+  }
+ },
+ "bonus": {
+  "english_environment": {
+   "value": 2,
+   "flag": "ENGLISH-FRIENDLY",
+   "terms": [
+    "arbeitssprache englisch",
+    "working language is english",
+    "english is the working language",
+    "german is not required",
+    "no german required",
+    "deutschkenntnisse sind nicht erforderlich",
+    "international team",
+    "internationales team",
+    "fluent english",
+    "sehr gute englischkenntnisse"
+   ]
+  },
+  "exact_student_format_in_title": {
+   "value": 2,
+   "flag": "EXACT STUDENT FORMAT",
+   "terms": [
+    "werkstudent",
+    "working student",
+    "praktikum",
+    "praktikant",
+    "internship"
+   ]
+  }
+ },
+ "eligibility_flags": {
+  "enrollment_required": {
+   "flag": "IMMATRIKULATION REQUIRED",
+   "terms": [
+    "immatrikuliert",
+    "immatrikulation",
+    "eingeschriebener student",
+    "eingeschriebene studentin",
+    "enrolled student",
+    "currently enrolled",
+    "student status"
+   ]
+  },
+  "mandatory_internship": {
+   "flag": "PFLICHTPRAKTIKUM",
+   "terms": [
+    "pflichtpraktikum",
+    "mandatory internship",
+    "compulsory internship",
+    "vorgeschriebenes praktikum",
+    "studienordnung"
+   ]
+  },
+  "remaining_study_time": {
+   "flag": "MINIMUM REMAINING STUDY TIME",
+   "terms": [
+    "noch mindestens 12 monate immatrikuliert",
+    "noch mindestens 6 monate immatrikuliert",
+    "at least 12 months remaining",
+    "at least 6 months remaining",
+    "remaining study period"
+   ]
+  },
+  "work_authorization": {
+   "flag": "WORK-AUTHORIZATION / CITIZENSHIP CHECK",
+   "terms": [
+    "eu citizenship",
+    "eu citizen",
+    "european union citizenship",
+    "valid work permit",
+    "arbeitserlaubnis",
+    "arbeitsberechtigung",
+    "security clearance",
+    "sicherheitsueberpruefung",
+    "zuverlaessigkeitsueberpruefung"
+   ]
+  },
+  "duration": {
+   "flag": "DURATION REQUIREMENT",
+   "terms": [
+    "mindestens 3 monate",
+    "mindestens 4 monate",
+    "mindestens 5 monate",
+    "mindestens 6 monate",
+    "minimum 3 months",
+    "minimum 4 months",
+    "minimum 5 months",
+    "minimum 6 months"
+   ]
+  }
+ },
+ "soft_flag": {
+  "weight": 0,
+  "terms": []
+ },
+ "cv_family_tie_breakers": {
+  "max_gap": 2,
+  "machine_rules": []
+ },
+ "regex": {
+  "penalty_language_de_high": "((?:sehr\\s+gut\\w*|fliessend\\w*|verhandlungssicher\\w*|muttersprachlich\\w*|hervorragend\\w*|exzellent\\w*)\\s+(?:in\\s+|auf\\s+)?deutsch(?:kenntnis\\w*)?(?:\\s*-?\\s*und\\s+\\w+kenntnis\\w*)?|deutsch\\w*\\s*(?:kenntnisse)?\\s*(?:auf\\s+)?(?:niveau\\s*)?(?:c1|c2)|deutsch\\w*\\s+auf\\s+muttersprach|(?:fluent|fluency|business[- ]fluent|professional proficiency)\\s+(?:in\\s+)?german|(?:german|deutsch)(?:(?:\\s*[-/&]\\s*|\\s+)(?:and|und)\\s+\\w+)?\\s+(?:fliessend\\w*|verhandlungssicher\\w*|fluency|native[- ]level)|(?:german|deutsch)\\s*(?:language\\s*)?(?:level\\s*)?(?:c1|c2))",
+  "flag_deadline": "(bewerbungsfrist|bewerbungsschluss|bewerbungen\\s+bis|application\\s+deadline|apply\\s+by|closing\\s+date)\\D{0,25}(\\d{1,2}[.\\/]\\d{1,2}[.\\/]\\d{2,4}|\\d{4}-\\d{2}-\\d{2})",
+  "flag_hours": "(\\d{1,2}([,.]\\d)?)\\s*(stunden|std|h)\\s*(pro|/)\\s*(woche|week)",
+  "flag_duration_months": "(mindestens|min\\.?|minimum|fuer|for)\\s*(\\d{1,2})\\s*(monate|months)",
+  "flag_start_date": "(ab|start|starting|beginn)\\D{0,20}(\\d{1,2}[.\\/]\\d{1,2}[.\\/]\\d{2,4}|\\d{4}-\\d{2}-\\d{2})"
+ }
+}
