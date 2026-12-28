@@ -4,6 +4,7 @@ title German Job Filter
 cd /d "%~dp0"
 set "HOME_DIR=%LOCALAPPDATA%\GermanJobFilter"
 set "PY=%HOME_DIR%\venv\Scripts\python.exe"
+call :store
 if exist "%PY%" goto install
 
 set "BOOT="
@@ -19,6 +20,11 @@ if not defined BOOT (
 echo Preparing the job filter. This happens once and takes a minute or two...
 %BOOT% -m venv "%HOME_DIR%\venv"
 if errorlevel 1 goto failed
+call :store
+if not exist "%PY%" (
+  echo The job filter's Python was made, but Windows put it where it cannot be found.
+  goto failed
+)
 
 :install
 rem Install again only when the program changed.
@@ -31,6 +37,17 @@ copy /y pyproject.toml "%HOME_DIR%\installed.toml" >nul
 :start
 "%PY%" -m jobfilter setup
 if errorlevel 1 pause
+exit /b 0
+
+:store
+rem Python from the Microsoft Store keeps what it writes in AppData\Local in its own hidden folder.
+if exist "%PY%" exit /b 0
+for /d %%D in ("%LOCALAPPDATA%\Packages\PythonSoftwareFoundation.Python.*") do (
+  if exist "%%D\LocalCache\Local\GermanJobFilter\venv\Scripts\python.exe" (
+    set "HOME_DIR=%%D\LocalCache\Local\GermanJobFilter"
+    set "PY=%%D\LocalCache\Local\GermanJobFilter\venv\Scripts\python.exe"
+  )
+)
 exit /b 0
 
 :try
