@@ -22,12 +22,12 @@ import yaml
 from openpyxl import load_workbook
 
 from .adapters.base import JobAd
-from .applied import TRACKER_NAME, TrackerBusy, decided, mark
 from .adapters.careerpage import employment_words
 from .adapters.joblink import link_source
 from .checks import apply
 from .config import Config
-from .export import MARKET_NAME, ScoredJob, write_outputs
+from .export import (APPLICATION_STATUSES, MARKET_NAME, REMOVED_REASONS, ScoredJob, applications, job_key, refresh_lists,
+                     remove_job, removed_keys, restore_job, update_application, write_applications, write_outputs)
 from .geography import enrich_location
 from .profile import FORMATS, GERMAN_LEVELS, LEVELS, MAX_PLACES, RADII, Profile, ProfileError
 from .jobwords import read_job
@@ -37,7 +37,6 @@ from .suggest import UnreadableCV, read_cv, suggest
 MAX_REQUEST = 15 * 1024 * 1024
 RESULT_LISTS = ("PRIORITY", "REVIEW", "DE Required")
 RESULT_COLUMNS = ("title", "employer", "location", "distance_km", "score", "url", "must_have", "posted", "other_flags")
-JOB_FILES = ("jobs_vollzeit.xlsx", "jobs_other.xlsx")
 RESULT_LIMIT = 25
 MAX_LINKS = 50
 
@@ -153,15 +152,16 @@ class SetupApp:
     def results(self, _: dict[str, Any]) -> dict[str, Any]:
         """The jobs found so far, by CV family, best first."""
         families: dict[str, dict[str, Any]] = {}
-        done = decided(self.config.output_dir)
-        for name in JOB_FILES:
+        removed = removed_keys(self.config.output_dir)
+        for name in ("jobs_vollzeit.xlsx", "jobs_other.xlsx"):
             for sheet, row in _rows(self.config.output_dir / name):
-                if str(row.get("url") or "").strip() in done:
-                    continue  # marked as applied or not wanted: it is in my_applications.xlsx
                 if sheet in RESULT_LISTS and row.get("primary_cv_family"):
+                    key = job_key(row)
+                    if key in removed:
+                        continue
                     family = families.setdefault(str(row["primary_cv_family"]), {"jobs": [], "total": 0, "asked": []})
                     family["total"] += 1
-                    family["jobs"].append({key: row.get(key) for key in RESULT_COLUMNS} | {"list": sheet})
+                    family["jobs"].append({column: row.get(column) for column in RESULT_COLUMNS} | {"list": sheet, "key": key})
         for _, row in _rows(self.config.output_dir / MARKET_NAME):
             family = families.get(str(row.get("cv_family")))
             if family and row.get("in_profile") == "no" and int(row.get("jobs") or 0) >= 2 and len(family["asked"]) < 12:
@@ -169,28 +169,10 @@ class SetupApp:
         for family in families.values():
             family["jobs"].sort(key=lambda job: (RESULT_LISTS.index(job["list"]), -float(job["score"] or 0)))
             family["jobs"] = family["jobs"][:RESULT_LIMIT]
-        return {"families": dict(sorted(families.items())), "decided": len(done), "tracker": TRACKER_NAME}
-
-    def mark(self, data: dict[str, Any]) -> dict[str, Any]:
-        """A button under a job: save it as applied, or as not wanted, in my_applications.xlsx."""
-        url, status = str(data.get("url") or "").strip(), str(data.get("status") or "")
-        if status not in {"applied", "skipped"}:
-            raise ProfileError("Unknown choice.")
-        job = next((row for name in JOB_FILES for _, row in _rows(self.config.output_dir / name)
-                    if str(row.get("url") or "").strip() == url), None)
-        if not url or job is None:
-            raise ProfileError("This job is no longer in the job lists. Search again.")
-        try:
-            return mark(self.config.output_dir, job, status)
-        except TrackerBusy as error:
-            raise ProfileError(str(error)) from error
-
-    def quit(self, _: dict[str, Any]) -> dict[str, Any]:
-        """The Quit button: the same as Ctrl+C in the window. A running search stops and keeps what it read."""
-        self.run.stop()
-        if self.server is not None:
-            threading.Thread(target=self.server.shutdown, daemon=True).start()
-        return {"quit": True}
+        answer: dict[str, Any] = {"families": dict(sorted(families.items()))}
+        if removed:
+            answer["removed"] = len(removed)
+        return answer
 
     def cv(self, data: dict[str, Any]) -> dict[str, Any]:
         try:
@@ -248,6 +230,73 @@ class SetupApp:
         self.run.stop()
         return self.run.state()
 
+    def _refresh_excel(self, lists: bool = True) -> bool:
+        """Write applications.xlsx and the Excel lists again.
+
+        False when a search is writing the lists, or Excel has one of the files open.
+        """
+        try:
+            write_applications(self.config.output_dir)
+        except OSError:
+            return False
+        if not lists:
+            return True
+        if self.run.running:
+            return False
+        try:
+            profile = Profile.load(self.config.search_path) if self.config.search_path.exists() else None
+            refresh_lists(self.config.output_dir, profile.dictionary() if profile else None, profile.home if profile else "")
+        except (OSError, ProfileError):
+            return False
+        return True
+
+    def remove_job(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Take a job off the list: the person applied, or does not want it."""
+        reason = str(data.get("reason") or "")
+        if reason not in REMOVED_REASONS:
+            raise ProfileError("Choose Applied or Not interested.")
+        record: dict[str, Any] = {key: str(data.get(key) or "").strip() for key in ("url", "title", "employer", "location", "list")}
+        if not record["title"]:
+            raise ProfileError("This job has no title.")
+        # The job's own row adds the ad's text, the proposed CV family and the date it was found.
+        key = job_key(record)
+        row = next((row for name in ("jobs_vollzeit.xlsx", "jobs_other.xlsx") for _, row in _rows(self.config.output_dir / name)
+                    if job_key(row) == key), None)
+        if row:
+            record |= {name: row.get(name) for name in ("primary_cv_family", "fetched_date", "posted", "full_text")}
+        try:
+            key = remove_job(self.config.output_dir, record, reason, cv=str(data.get("cv") or ""),
+                             applied_on=str(data.get("applied_on") or ""), note=str(data.get("note") or ""))
+        except ValueError as error:
+            raise ProfileError(str(error)) from error
+        return {"key": key, "reason": REMOVED_REASONS[reason], "excel": self._refresh_excel()}
+
+    def applications(self, _: dict[str, Any]) -> dict[str, Any]:
+        """The jobs the person applied for, with the CV used and the status (all decided jobs are in applications.xlsx)."""
+        return {"applications": applications(self.config.output_dir), "statuses": list(APPLICATION_STATUSES)}
+
+    def update_application(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Change the status, the CV, the date or the note of one application."""
+        values = {name: (str(data[name]) if data.get(name) is not None else None) for name in ("status", "cv", "note", "applied_on")}
+        try:
+            entry = update_application(self.config.output_dir, str(data.get("key") or ""), **values)
+        except ValueError as error:
+            raise ProfileError(str(error)) from error
+        return {"application": entry, "excel": self._refresh_excel(lists=False)}
+
+    def restore_job(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Put a removed job back on its list (Undo)."""
+        if not restore_job(self.config.output_dir, str(data.get("key") or "")):
+            raise ProfileError("This job is not in the removed list.")
+        return {"excel": self._refresh_excel()}
+
+    def quit(self, _: dict[str, Any]) -> dict[str, Any]:
+        """Close the whole program, like Ctrl+C in its window. A running search is stopped and keeps what it read."""
+        self.run.stop()
+        if self.server is not None:
+            threading.Timer(0.3, self.server.shutdown).start()
+        return {"closed": True}
+
     def progress(self, _: dict[str, Any]) -> dict[str, Any]:
         return self.run.state()
 
@@ -260,8 +309,8 @@ class SetupApp:
         return {}
 
 
-ACTIONS = ("state", "save", "guide", "read_answer", "one_cv", "job_names", "results", "cv", "start", "add_links", "add_text",
-           "stop", "progress", "folder", "mark", "quit")
+ACTIONS = ("state", "save", "guide", "read_answer", "one_cv", "job_names", "results", "cv", "start", "add_links", "add_text", "stop",
+           "progress", "folder", "remove_job", "restore_job", "applications", "update_application", "quit")
 
 
 def _handler(app: SetupApp) -> type[BaseHTTPRequestHandler]:
@@ -324,8 +373,7 @@ def make_server(config: Config, config_path: Path, port: int = 0) -> tuple[Threa
 
 def serve(config: Config, config_path: Path, *, port: int = 0, open_browser: bool = True) -> None:
     server, app, address = make_server(config, config_path, port)
-    print(f"Setup page: {address}\nKeep this window open. Press Ctrl+C here, or Quit on the page, to close the app.",
-          flush=True)
+    print(f"Setup page: {address}\nKeep this window open. Press Ctrl+C, or the button Close the app on the page, to close it.", flush=True)
     if open_browser:
         threading.Timer(0.4, webbrowser.open, (address,)).start()
     try:
@@ -335,4 +383,4 @@ def serve(config: Config, config_path: Path, *, port: int = 0, open_browser: boo
     finally:
         app.run.stop()
         server.server_close()
-        print("German Job Filter has closed.", flush=True)
+        print("The job filter is closed.", flush=True)

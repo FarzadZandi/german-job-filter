@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
+import json
 import re
 import shutil
 from typing import Any, Iterable, Mapping
@@ -47,7 +48,9 @@ HEADER_FONT = Font(color="FFFFFF", bold=True)
 PRIORITY_FILL = PatternFill("solid", fgColor="D9EAF7")
 AMBER_FILL = PatternFill("solid", fgColor="FCE4A6")
 MARKET_NAME = "job_keywords.xlsx"
-SHEET_NAMES = ("PRIORITY", "REVIEW", "DE Required", "Academische", "DROPPED")
+SHEET_NAMES = ("PRIORITY", "REVIEW", "DE Required", "Academische", "DROPPED", "REMOVED")
+REMOVED_NAME = "removed_jobs.json"
+REMOVED_REASONS = {"applied": "Applied", "not_wanted": "Not interested"}
 DAILY_WORKBOOK_PATTERN = re.compile(
     r"^jobs_(vollzeit|other)_(\d{4}-\d{2}-\d{2})(?:_(\d+))?\.xlsx$",
     re.IGNORECASE,
@@ -464,6 +467,7 @@ def _rebuild_master_pair(
     if keywords:
         unique = [_read_asks(_reclassify_record(record, keywords), keywords) for record in unique]
     checks.mark_repeats(unique)
+    _apply_removed(unique, _read_removed(output_dir))
     for group, destination in destinations.items():
         _write_records_workbook(
             (record for record in unique if _target_master_group(record) == group),
@@ -557,3 +561,165 @@ def write_outputs(
     _write_workbook(other, other_path, run_date, home, version)
     _rebuild_master_pair(output_dir, ((full_time_path, "vollzeit"), (other_path, "other")), keywords, home)
     return full_time_path, other_path
+
+
+def job_key(record: Mapping[str, object]) -> str:
+    """The key that identifies one job in the lists, the same one used to remove duplicates."""
+    return _record_key(record)
+
+
+def _read_removed(output_dir: str | Path) -> dict[str, dict[str, Any]]:
+    path = Path(output_dir) / REMOVED_NAME
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_removed(output_dir: str | Path, data: Mapping[str, Any]) -> None:
+    path = Path(output_dir) / REMOVED_NAME
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary.replace(path)
+
+
+def removed_keys(output_dir: str | Path) -> set[str]:
+    """The jobs the person took off the list and has not put back."""
+    return {key for key, entry in _read_removed(output_dir).items() if not entry.get("restored")}
+
+
+def _application_fields(cv: str, applied_on: str, note: str) -> dict[str, str]:
+    applied_on = applied_on.strip() or date.today().isoformat()
+    try:
+        date.fromisoformat(applied_on)
+    except ValueError as error:
+        raise ValueError("The date must look like 2027-01-31.") from error
+    if len(note) > 2000 or len(cv) > 200:
+        raise ValueError("The note or the CV name is too long.")
+    return {"cv": cv.strip(), "applied_on": applied_on, "note": note.strip()}
+
+
+def remove_job(output_dir: str | Path, record: Mapping[str, object], reason: str,
+               cv: str = "", applied_on: str = "", note: str = "") -> str:
+    """Take one job off the lists, because the person applied or does not want it. Returns its key.
+
+    For an application, the CV used, the date and a note are kept, and it starts with the status Applied.
+    """
+    if reason not in REMOVED_REASONS:
+        raise ValueError(f"Unknown reason: {reason}")
+    key = job_key(record)
+    now = datetime.now().isoformat(timespec="seconds")
+    entry: dict[str, Any] = {"reason": reason, "title": str(record.get("title") or ""), "employer": str(record.get("employer") or ""),
+                             "location": str(record.get("location") or ""), "url": str(record.get("url") or ""),
+                             "list": str(record.get("list") or ""), "removed_at": now,
+                             # From the job's row in the lists: what the CV family proposal, the ad and the find date were.
+                             "proposed_cv": str(record.get("primary_cv_family") or ""),
+                             "found_on": str(record.get("fetched_date") or record.get("posted") or "")[:10],
+                             # Excel holds at most 32,767 characters in one cell.
+                             "description": str(record.get("full_text") or "")[:32000]}
+    if reason == "applied":
+        entry |= _application_fields(cv, applied_on, note) | {"status": "Applied", "status_changed": now}
+    data = _read_removed(output_dir)
+    data[key] = entry
+    _write_removed(output_dir, data)
+    return key
+
+
+APPLICATION_STATUSES = ("Applied", "Interview", "Rejected", "Offer", "Withdrawn")
+APPLICATIONS_NAME = "applications.xlsx"
+APPLICATION_COLUMNS = ("Status", "Applied on", "CV used", "Proposed CV", "Has a CV family", "Job title", "Employer", "Location",
+                       "Link", "Job description", "Date found", "Note", "Status changed")
+
+
+def applications(output_dir: str | Path) -> list[dict[str, Any]]:
+    """The jobs the person applied for, newest first."""
+    found = [{"key": key, **entry} for key, entry in _read_removed(output_dir).items()
+             if entry.get("reason") == "applied" and not entry.get("restored")]
+    return sorted(found, key=lambda entry: (str(entry.get("applied_on") or ""), str(entry.get("removed_at") or "")), reverse=True)
+
+
+def update_application(output_dir: str | Path, key: str, status: str | None = None, cv: str | None = None,
+                       note: str | None = None, applied_on: str | None = None) -> dict[str, Any]:
+    """Change the status, the CV, the date or the note of one application."""
+    data = _read_removed(output_dir)
+    entry = data.get(key)
+    if not entry or entry.get("reason") != "applied" or entry.get("restored"):
+        raise ValueError("This application was not found.")
+    if status is not None:
+        if status not in APPLICATION_STATUSES:
+            raise ValueError(f"The status must be one of {', '.join(APPLICATION_STATUSES)}.")
+        if status != entry.get("status"):
+            entry["status"], entry["status_changed"] = status, datetime.now().isoformat(timespec="seconds")
+    fields = _application_fields(entry.get("cv", "") if cv is None else cv,
+                                 entry.get("applied_on", "") if applied_on is None else applied_on,
+                                 entry.get("note", "") if note is None else note)
+    entry.update(fields)
+    _write_removed(output_dir, data)
+    return {"key": key, **entry}
+
+
+def write_applications(output_dir: str | Path) -> Path:
+    """Write applications.xlsx: one row per job taken off the list, applied for or not wanted, newest first, with
+    the job's description, the proposed CV family, the CV used, the status and the dates."""
+    path = Path(output_dir) / APPLICATIONS_NAME
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "JOBS"
+    sheet.append(list(APPLICATION_COLUMNS))
+    decided = [{"key": key, **entry} for key, entry in _read_removed(output_dir).items() if not entry.get("restored")]
+    decided.sort(key=lambda entry: (str(entry.get("applied_on") or entry.get("removed_at") or ""),
+                                    str(entry.get("removed_at") or "")), reverse=True)
+    link = APPLICATION_COLUMNS.index("Link") + 1
+    for entry in decided:
+        applied = entry.get("reason") == "applied"
+        proposed = str(entry.get("proposed_cv") or "")
+        sheet.append([_safe(value) for value in (
+            entry.get("status") if applied else REMOVED_REASONS.get(str(entry.get("reason")), entry.get("reason")),
+            entry.get("applied_on") if applied else "", entry.get("cv") if applied else "",
+            proposed or "none", "yes" if proposed else "no",
+            entry.get("title"), entry.get("employer"), entry.get("location"), entry.get("url"), entry.get("description"),
+            entry.get("found_on"), entry.get("note"), str(entry.get("status_changed") or "").replace("T", " "))])
+        url = str(entry.get("url") or "")
+        if url.startswith(("http://", "https://")):
+            sheet.cell(sheet.max_row, link).hyperlink = url
+            sheet.cell(sheet.max_row, link).style = "Hyperlink"
+    _style_sheet(sheet, [12, 12, 30, 30, 10, 44, 30, 20, 40, 80, 12, 40, 18])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.stem}.tmp.xlsx")
+    workbook.save(temporary)
+    temporary.replace(path)
+    return path
+
+
+def restore_job(output_dir: str | Path, key: str) -> bool:
+    """Put a removed job back on its list."""
+    data = _read_removed(output_dir)
+    if key not in data:
+        return False
+    data[key]["restored"] = True
+    _write_removed(output_dir, data)
+    return True
+
+
+def _apply_removed(records: Iterable[dict[str, object]], removed: Mapping[str, Mapping[str, Any]]) -> None:
+    for record in records:
+        entry = removed.get(_record_key(record))
+        if not entry:
+            continue
+        if entry.get("restored"):
+            if record.get("_sheet") == "REMOVED":
+                record["_sheet"] = entry.get("list") if entry.get("list") in SHEET_NAMES[:-1] else "REVIEW"
+                if str(record.get("kill_reason") or "").startswith("REMOVED: "):
+                    record["kill_reason"] = ""
+            continue
+        record["_sheet"] = "REMOVED"
+        record["kill_reason"] = f"REMOVED: {REMOVED_REASONS.get(str(entry.get('reason')), entry.get('reason'))}"
+
+
+def refresh_lists(output_dir: str | Path, keywords: Mapping[str, Any] | None = None, home: str = "") -> tuple[Path, Path]:
+    """Write the two Excel lists again, so removed jobs move to the sheet REMOVED."""
+    return _rebuild_master_pair(Path(output_dir), (), keywords, home)

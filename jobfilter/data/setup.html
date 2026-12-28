@@ -54,15 +54,21 @@ details{margin-top:20px}
 .mine{list-style:none;padding:0}.mine li{padding:10px 0;border-top:1px solid var(--line);margin:0}
 .job{padding:12px 0;border-top:1px solid var(--line)}.job a{font-weight:600}
 .job .hint{margin:2px 0 0}
-.decide{display:flex;gap:8px;margin-top:8px}.decide button{font-size:14px;padding:5px 12px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.top h1{margin:0}
 .tag{font-size:13px;font-weight:600;border-radius:4px;padding:1px 7px;background:var(--soft);margin-left:6px;white-space:nowrap}
 h3{font-size:17px;margin:24px 0 8px}
+.jobacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.jobacts button{font-size:14px;padding:4px 10px}
+#quit{border-color:var(--bad);color:var(--bad)}
+.applyform{display:grid;grid-template-columns:minmax(0,1fr) 160px;gap:8px 12px;margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+@media(max-width:640px){.applyform{grid-template-columns:1fr}}
+.applyform .wide{grid-column:1/-1}
+.app{padding:12px 0;border-top:1px solid var(--line)}.app a{font-weight:600}
+.appfields{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:8px 12px;margin-top:6px}
+@media(max-width:640px){.appfields{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <main>
-<div class="top"><h1>German Job Filter</h1><button type="button" id="quit" title="Close the app, the same as Ctrl+C in its window (shortcut: Alt+Q)">Quit</button></div>
+<div class="head"><h1>German Job Filter</h1><button type="button" id="quit" title="Closes the page and the program, like Ctrl+C in its window (shortcut: Alt+Q)">Close the app</button></div>
 <p>Set it up once from your CV. Then every job is read and matched for you.</p>
 
 <section>
@@ -145,9 +151,17 @@ h3{font-size:17px;margin:24px 0 8px}
 
 <section>
 <h2>3. Your jobs</h2>
+<p class="hint">Click <b>Applied</b> (then choose the CV you used) or <b>Not interested</b> to take a job off this list. It moves to the sheet REMOVED in the Excel lists, and applications go to step 4.</p>
+<p id="message3" role="status" style="margin-top:8px"></p>
 <div id="jobs"><p>After the first search, your jobs appear here, matched to your CV families.</p></div>
-<p class="hint" id="decided" hidden></p>
 <div class="actions"><button type="button" id="folder">Open the Excel lists</button></div>
+</section>
+
+<section>
+<h2>4. Your applications</h2>
+<p class="hint">Jobs you marked as Applied, with the CV you used. Change the status when you hear back. The Excel file applications.xlsx has every job you took off the list, with its description, the proposed CV and the dates.</p>
+<p id="message4" role="status" style="margin-top:8px"></p>
+<div id="apps"><p>No applications yet. Click Applied under a job in step 3.</p></div>
 </section>
 </main>
 
@@ -241,18 +255,37 @@ $("addJob").onclick=async()=>{const names=$("newJob").value.trim();if(!names)ret
     else{if(done.length&&$("email").value.trim())await save(text);say((text+" No CV family clearly fits "+open.join(", ")+". Choose one next to it, then click Add.").trim(),"bad");$("newFamily").focus()}
   }catch(e){say(e.message,"bad")}};
 const note=f=>String(f||"").split("; ").map(x=>x.startsWith("SAME AD AS: ")?"Same ad as "+x.slice(12):x.startsWith("NO AD TEXT")?"The ad's text could not be read. Open it yourself.":x.startsWith("TRAVEL: ")?"Travel: "+x.slice(8):x==="STAFFING AGENCY"?"Staffing agency":"").filter(Boolean).map(t=>el("div",{className:"hint",textContent:t}));
-// Two buttons under each job: saved to my_applications.xlsx (title, description, proposed CV, status, dates), then
-// the job leaves this list.
-function decided(n,file){$("decided").hidden=!n;$("decided").textContent=n?n+" job(s) you marked are saved in "+file+", in the Excel lists folder.":""}
-function decide(url){const box=el("div",{className:"decide"});
-  const go=async(status,b)=>{box.querySelectorAll("button").forEach(x=>x.disabled=true);
-    try{await api("mark",{url,status});const job=box.closest(".job");if(job)job.remove();
-      const r=await api("results");decided(r.decided,r.tracker)}
-    catch(e){box.querySelectorAll("button").forEach(x=>x.disabled=false);alert(e.message)}};
-  box.append(el("button",{type:"button",textContent:"Applied",title:"Save this job as applied, with today's date",onclick(){go("applied",this)}}),
-             el("button",{type:"button",className:"quiet",textContent:"Not wanted",title:"Save this job as not wanted and remove it from this list",onclick(){go("skipped",this)}}));
-  return box}
-async function jobs(){const r=await api("results"),all=Object.entries(r.families);decided(r.decided,r.tracker);if(!all.length)return;
+function say3(text,kind="",...extra){const m=$("message3");m.replaceChildren(text,...extra);m.className=kind}
+const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+function cvNames(){return[...read().families.map(f=>f.name).filter(Boolean),"Other CV"]}
+function cvSelect(value=""){const s=el("select",{});s.replaceChildren(el("option",{value:"",textContent:"Choose the CV you used"}),...cvNames().map(v=>el("option",{value:v,textContent:v})));
+  if(value&&![...s.options].some(o=>o.value===value))s.append(el("option",{value,textContent:value}));s.value=value;return s}
+function applyButton(j){const b=el("button",{type:"button",textContent:"Applied",onclick(){const job=b.closest(".job");if(job.querySelector(".applyform"))return;
+    const cv=cvSelect(),day=el("input",{type:"date",value:today()}),note=el("input",{type:"text",placeholder:"For example: applied on the company portal, contact person"});
+    const form=el("div",{className:"applyform"},field("CV used",cv),field("Applied on",day),el("div",{className:"wide"},field("Note (optional)",note)));
+    const save=el("button",{type:"button",className:"main",textContent:"Save application"}),cancel=el("button",{type:"button",className:"quiet",textContent:"Cancel",onclick(){form.remove()}});
+    save.onclick=async()=>{if(!cv.value)return say3("Choose the CV you used.","bad");save.disabled=true;
+      await removeJob(j,"applied",{cv:cv.value,applied_on:day.value,note:note.value});save.disabled=false};
+    form.append(el("div",{className:"wide jobacts"},save,cancel));job.append(form);cv.focus()}});return b}
+function remover(j,reason,label){return el("button",{type:"button",textContent:label,async onclick(){this.disabled=true;await removeJob(j,reason);this.disabled=false}})}
+async function removeJob(j,reason,extra={}){
+  try{const r=await api("remove_job",{url:j.url||"",title:j.title||"",employer:j.employer||"",location:j.location||"",list:j.list,reason,...extra});await jobs();await apps();
+    const undo=el("button",{type:"button",className:"quiet",textContent:"Undo",async onclick(){try{const u=await api("restore_job",{key:r.key});await jobs();await apps();say3("Put back: "+j.title+"."+(u.excel?"":" The Excel files change after the next search, or when they are closed."),"good")}catch(e){say3(e.message,"bad")}}});
+    say3((reason==="applied"?"Saved as applied: ":"Removed (Not interested): ")+j.title+(j.employer?", "+j.employer:"")+"."+(r.excel?"":" Close the Excel files if they are open: they change after the next search.")+" ","good",undo)}
+  catch(e){say3(e.message,"bad")}}
+function say4(text,kind=""){const m=$("message4");m.textContent=text;m.className=kind}
+async function apps(){const r=await api("applications");if(!r.applications.length){$("apps").replaceChildren(el("p",{textContent:"No applications yet. Click Applied under a job in step 3."}));return}
+  $("apps").replaceChildren(...r.applications.map(a=>{const link=/^https?:/.test(a.url||"")?el("a",{href:a.url,target:"_blank",rel:"noopener noreferrer",textContent:a.title}):el("b",{textContent:a.title});
+    const status=el("select",{});status.replaceChildren(...r.statuses.map(s=>el("option",{value:s,textContent:s})));status.value=a.status||"Applied";
+    const cv=cvSelect(a.cv||"");
+    const change=async(data,text)=>{try{const u=await api("update_application",{key:a.key,...data});say4(text+(u.excel?"":" Close applications.xlsx if it is open: it changes next time."),"good")}catch(e){say4(e.message,"bad")}};
+    status.onchange=()=>change({status:status.value},a.title+": "+status.value+".");
+    cv.onchange=()=>{if(cv.value)change({cv:cv.value},a.title+": CV changed to "+cv.value+".")};
+    return el("div",{className:"app"},link,el("span",{className:"tag",textContent:"Applied on "+a.applied_on}),
+      el("div",{className:"hint",textContent:[a.employer,a.location].filter(Boolean).join(", ")}),
+      ...(a.note?[el("div",{className:"hint",textContent:"Note: "+a.note})]:[]),
+      el("div",{className:"appfields"},field("CV used",cv),field("Status",status)))}))}
+async function jobs(){const r=await api("results"),all=Object.entries(r.families);if(!all.length){if(r.removed)$("jobs").replaceChildren(el("p",{textContent:"No jobs left on the list."}));return}
   $("jobs").replaceChildren(...all.flatMap(([name,f])=>{const box=el("div",{});
     box.append(el("h3",{textContent:name.replace(/^B\d\d /,"")+" ("+f.total+")"}));
     if(f.asked.length)box.append(el("p",{className:"hint",textContent:"Often asked, not in this CV family yet. Click what you can do:"}),el("div",{className:"chips",style:"margin-bottom:12px"},...f.asked.map(a=>el("button",{type:"button",textContent:a.keyword+" ("+a.jobs+")",async onclick(){
@@ -261,7 +294,7 @@ async function jobs(){const r=await api("results"),all=Object.entries(r.families
     for(const j of f.jobs){const link=/^https?:/.test(j.url||"")?el("a",{href:j.url,target:"_blank",rel:"noopener noreferrer",textContent:j.title}):el("b",{textContent:j.title});
       box.append(el("div",{className:"job"},link,el("span",{className:"tag",textContent:LISTS[j.list]}),el("div",{className:"hint",textContent:[j.employer,j.location,j.distance_km==null?"":Math.round(j.distance_km)+" km"].filter(Boolean).join(", ")}),
         ...note(j.other_flags),...(j.must_have?[el("div",{className:"hint",textContent:"Asks for: "+j.must_have.replaceAll("; ",", ")})]:[]),
-        ...(j.url?[decide(j.url)]:[])))}
+        el("div",{className:"jobacts"},applyButton(j),remover(j,"not_wanted","Not interested"))))}
     if(f.total>f.jobs.length)box.append(el("p",{className:"hint",textContent:"The other "+(f.total-f.jobs.length)+" are in the Excel lists."}));
     return box}))}
 
@@ -278,18 +311,17 @@ $("addLinks").onclick=async()=>{if(!$("links").value.trim())return say2("Paste a
 $("addText").onclick=async()=>{const d={};for(const k of ["title","employer","town","url","text"])d[k]=$("ad_"+k).value;
   if(await save())try{const r=await api("add_text",d);for(const k in d)$("ad_"+k).value="";await jobs();say2(r.family?"Added to "+r.family.replace(/^B\d\d /,"")+". See step 3.":"Added, but it matches none of your CV families. It is in the Excel list Review.","good")}catch(e){say2(e.message,"bad")}else say2("Fix the message in step 1 first.","bad")};
 $("stop").onclick=async()=>{$("stop").disabled=true;await api("stop");$("stop").disabled=false};
-// Quit: the same as Ctrl+C in the app's window. A running search stops and keeps what it has read.
-async function quit(){if(!confirm("Close German Job Filter? A running search stops; what it read so far is kept."))return;
-  try{await api("quit")}catch(e){}
-  document.querySelector("main").replaceChildren(el("h1",{textContent:"German Job Filter has closed"}),
-    el("p",{textContent:"You can close this tab. To start again, double-click the Start file."}))}
-$("quit").onclick=quit;
-document.addEventListener("keydown",e=>{if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==="q"||e.key==="Q"||e.code==="KeyQ")){e.preventDefault();quit()}});
 $("folder").onclick=()=>api("folder").catch(e=>say(e.message,"bad"));
+$("quit").onclick=async()=>{if(!confirm("Close the job filter? A running search is stopped and keeps the jobs it has read."))return;
+  try{clearTimeout(timer);await api("quit")}catch(e){}
+  document.querySelector("main").replaceChildren(el("h1",{textContent:"The job filter is closed."}),el("p",{textContent:"You can close this tab. To open it again, double-click the Start file."}));
+  setTimeout(()=>window.close(),300)};
+// Alt+Q does the same as the button (Ctrl+Q and Cmd+Q close the browser itself on some computers).
+document.addEventListener("keydown",e=>{if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.code==="KeyQ"){e.preventDefault();$("quit").click()}});
 (async()=>{try{const s=await api("state");choices=s.choices;fill($("german"),choices.german);fill($("level"),choices.levels);
   $("formats").replaceChildren(...choices.formats.map(v=>el("label",{},el("input",{type:"checkbox",value:v}),NAMES[v])));
   show(s.profile||{contact_email:"",places:[{town:"",radius_km:25}],remote:false,formats:["vollzeit"],german_level:"native",level:"professional",hide_temp_agencies:false,no_travel:false,skip_employers:[],career_pages:[],uncertain:"review",exclude_titles:[],tasks:[],tools:[],families:[{name:"",titles:[],key_terms:[],supporting_terms:[]}]});
-  mine();if(s.problem)say(s.problem,"bad");await jobs();progress(await api("progress"))}catch(e){say(e.message,"bad")}})();
+  mine();if(s.problem)say(s.problem,"bad");await jobs();await apps();progress(await api("progress"))}catch(e){say(e.message,"bad")}})();
 </script>
 </body>
 </html>

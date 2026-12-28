@@ -49,9 +49,9 @@ You need Python 3.11 or newer ([Windows](https://www.python.org/downloads/window
 3. Paste the block from Claude or ChatGPT into step 1. The page also has the prompt, ready to copy with your choice and your job names in it.
 4. Click **Search**. Your jobs appear on the page and in Excel, already matched.
 
-**Mark each job.** Under every job are two buttons: **Applied** and **Not wanted**. Either one saves the job in `out/my_applications.xlsx`, with its title, employer, the full description of the ad, the proposed CV family, whether it has one, the status, the date it was found and the date you applied. The job then leaves the list on the page. Clicking again on the same job later changes its row.
+**Mark each job.** Under every job are **Applied** and **Not interested**. **Applied** asks which CV you used, the date and an optional note. Either button takes the job off the list (Undo puts it back) and moves it to the sheet REMOVED in the Excel lists. Applications appear in step 4, where you change their status when you hear back: Applied, Interview, Rejected, Offer or Withdrawn. `out/applications.xlsx` holds every job you took off the list, with its title, employer, the full description of the ad, the proposed CV family, whether it has one, the CV you used, the status, the date it was found and the date you applied.
 
-**Close the app** with **Quit** at the top of the page or **Alt+Q**. It is the same as Ctrl+C in the app's window: a running search stops and keeps what it has read.
+**Close the app** with **Close the app** at the top of the page, or **Alt+Q**. It is the same as Ctrl+C in the app's window: a running search stops and keeps what it has read.
 
 **Add job names at any time.** Type them on the page, for example `Reporting Analyst, Controller`. Each goes to the CV family it fits best, or to the one you choose, and the next search includes it.
 
@@ -182,7 +182,8 @@ The reading is done by rules and can miss or misread a line. Check the ad before
 | `out/jobs_vollzeit.xlsx` | All full-time jobs so far |
 | `out/jobs_other.xlsx` | Part-time, working student, internship and other jobs |
 | `out/job_keywords.xlsx` | What the jobs ask for, by CV family |
-| `out/my_applications.xlsx` | The jobs you marked as applied or not wanted, with their description, proposed CV and dates |
+| `out/applications.xlsx` | The jobs you marked as applied or not interested, with their description, proposed CV, CV used, status and dates |
+| `out/removed_jobs.json` | The same decisions, read by the app; keep it |
 | `out/run/` | The lists of each single search |
 | `seen.sqlite` | Ads already read, so that no ad is read twice |
 

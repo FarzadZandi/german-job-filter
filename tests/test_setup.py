@@ -128,7 +128,7 @@ def test_an_incomplete_answer_is_explained(page):
 
 def test_page_lists_the_jobs_by_family_with_what_they_ask(page):
     call, _, folder = page
-    assert call("results")[1]["families"] == {}
+    assert call("results")[1] == {"families": {}}
     profile = Profile.from_dict(PROFILE)
     keywords = profile.dictionary()
     text = "Ihr Profil\n- Sehr gute Kenntnisse in Tableau und SQL\n- Erfahrung mit Python"
@@ -184,7 +184,9 @@ def test_new_job_names_go_to_the_family_they_fit(page):
     assert call("job_names", {"profile": PROFILE, "job_names": "Koch"})[1]["placed"] == {"Koch": "Data"}
 
 
-def _found_jobs(folder):
+def test_a_job_can_be_taken_off_the_list_and_put_back(page):
+    call, _, folder = page
+    assert call("save", {"profile": PROFILE})[0] == 200
     profile = Profile.from_dict(PROFILE)
     keywords = profile.dictionary()
     text = "Ihr Profil\n- Sehr gute Kenntnisse in Tableau und SQL\n- Erfahrung mit Python"
@@ -194,47 +196,92 @@ def _found_jobs(folder):
         jobs.append(ScoredJob(ad, "test", score_text(title, text, keywords, employment_type="Vollzeit"),
                               read_job(text, title, "Firma", keywords)))
     write_outputs(jobs, folder / "out", keywords=keywords, home="Ulm")
-    return text
-
-
-def test_a_job_marked_applied_or_not_wanted_is_saved_with_its_details_and_leaves_the_list(page):
+    job = call("results")[1]["families"]["B01 Data"]["jobs"][0]
+    assert call("remove_job", job | {"reason": "maybe"})[0] == 400
+    status, answer = call("remove_job", job | {"reason": "applied"})
+    assert status == 200 and answer["reason"] == "Applied" and answer["excel"] is True
+    after = call("results")[1]
+    assert after["removed"] == 1 and after["families"]["B01 Data"]["total"] == 1
+    assert job["title"] not in [j["title"] for j in after["families"]["B01 Data"]["jobs"]]
     from openpyxl import load_workbook
-    from jobfilter.applied import COLUMNS
-    call, _, folder = page
-    text = _found_jobs(folder)
-    assert call("mark", {"url": "https://example.org/0", "status": "applied"})[0] == 200
-    assert call("mark", {"url": "https://example.org/1", "status": "skipped"})[0] == 200
-    result = call("results")[1]
-    assert result["families"] == {} and result["decided"] == 2
-    sheet = load_workbook(folder / "out" / "my_applications.xlsx")["Jobs"]
-    rows = [dict(zip(COLUMNS, row)) for row in sheet.iter_rows(min_row=2, values_only=True)]
-    applied, skipped = rows
-    assert applied["Job title"] == "Data Analyst" and " ".join(applied["Job description"].split()) == " ".join(text.split())
-    assert applied["Proposed CV"] == "B01 Data" and applied["Has a CV family"] == "yes"
-    assert applied["Status"] == "Applied" and applied["Date applied"] and applied["Date found"]
-    assert skipped["Status"] == "Not wanted" and not skipped["Date applied"]
-    # Marked again: the same row changes, no second row.
-    assert call("mark", {"url": "https://example.org/1", "status": "applied"})[0] == 200
-    sheet = load_workbook(folder / "out" / "my_applications.xlsx")["Jobs"]
-    assert sheet.max_row == 3 and sheet.cell(3, COLUMNS.index("Status") + 1).value == "Applied"
+    book = load_workbook(folder / "out" / "jobs_vollzeit.xlsx", read_only=True)
+    removed = [row for row in book["REMOVED"].iter_rows(min_row=2, values_only=True)]
+    book.close()
+    assert len(removed) == 1 and any(str(value).startswith("REMOVED: Applied") for value in removed[0])
+    assert call("restore_job", {"key": answer["key"]})[0] == 200
+    back = call("results")[1]
+    assert back["families"]["B01 Data"]["total"] == 2 and "removed" not in back
 
 
-def test_a_job_not_in_the_lists_or_an_unknown_choice_is_refused(page):
-    call, _, folder = page
-    _found_jobs(folder)
-    assert call("mark", {"url": "https://example.org/9", "status": "applied"})[0] == 400
-    assert call("mark", {"url": "https://example.org/0", "status": "maybe"})[0] == 400
-
-
-def test_quit_closes_the_app_like_ctrl_c(tmp_path):
+def test_the_close_button_stops_the_page_server(tmp_path):
     config = Config.load(tmp_path / "config.yaml", search_path=tmp_path / "my_search.yaml", output_dir=tmp_path / "out")
     server, app, address = make_server(config, tmp_path / "config.yaml")
-    worker = threading.Thread(target=server.serve_forever, daemon=True)
-    worker.start()
-    request = urllib.request.Request(address.split("/?")[0] + "/api/quit", b"{}",
-                                     {"Content-Type": "application/json", "X-Key": app.key})
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    request = urllib.request.Request(address.split("/?")[0] + "/api/quit", b"{}", {"Content-Type": "application/json", "X-Key": app.key})
     with urllib.request.urlopen(request) as response:
-        assert json.load(response) == {"quit": True}
-    worker.join(5)
-    assert not worker.is_alive()
+        assert json.load(response) == {"closed": True}
+    thread.join(timeout=5)
+    assert not thread.is_alive()
     server.server_close()
+
+
+def test_an_application_keeps_the_cv_the_date_and_the_status(page):
+    call, _, folder = page
+    assert call("save", {"profile": PROFILE})[0] == 200
+    profile = Profile.from_dict(PROFILE)
+    keywords = profile.dictionary()
+    text = "Ihr Profil\n- Sehr gute Kenntnisse in Tableau und SQL"
+    ad = JobAd("https://example.org/7", "Data Analyst", "Firma", "Ulm", full_text=text, employment_type="Vollzeit")
+    write_outputs([ScoredJob(ad, "test", score_text("Data Analyst", text, keywords, employment_type="Vollzeit"),
+                             read_job(text, "Data Analyst", "Firma", keywords))], folder / "out", keywords=keywords, home="Ulm")
+    job = call("results")[1]["families"]["B01 Data"]["jobs"][0]
+    assert call("remove_job", job | {"reason": "applied", "cv": "Data", "applied_on": "31.01.2027"})[0] == 400
+    status, answer = call("remove_job", job | {"reason": "applied", "cv": "Data", "applied_on": "2027-01-31", "note": "Portal"})
+    assert status == 200
+    listed = call("applications")[1]
+    assert listed["statuses"][0] == "Applied"
+    application = listed["applications"][0]
+    assert (application["cv"], application["applied_on"], application["status"], application["note"]) == ("Data", "2027-01-31", "Applied", "Portal")
+    assert call("update_application", {"key": answer["key"], "status": "Maybe"})[0] == 400
+    status, changed = call("update_application", {"key": answer["key"], "status": "Interview"})
+    assert status == 200 and changed["application"]["status"] == "Interview"
+    from openpyxl import load_workbook
+    book = load_workbook(folder / "out" / "applications.xlsx", read_only=True)
+    rows = list(book["JOBS"].iter_rows(values_only=True))
+    book.close()
+    from jobfilter.export import APPLICATION_COLUMNS
+    row = dict(zip(APPLICATION_COLUMNS, rows[1]))
+    assert rows[0] == APPLICATION_COLUMNS and (row["Status"], row["Applied on"], row["CV used"], row["Job title"]) == (
+        "Interview", "2027-01-31", "Data", "Data Analyst")
+    assert row["Proposed CV"] == "B01 Data" and row["Has a CV family"] == "yes" and row["Date found"]
+    assert " ".join(row["Job description"].split()) == " ".join(text.split())
+    assert call("restore_job", {"key": answer["key"]})[0] == 200
+    assert call("applications")[1]["applications"] == []
+
+
+def test_not_interested_is_not_an_application(page):
+    call, _, folder = page
+    from jobfilter.export import applications, remove_job
+    remove_job(folder / "out", {"url": "https://example.org/9", "title": "Koch", "employer": "X", "location": "Ulm"}, "not_wanted")
+    assert applications(folder / "out") == [] and call("applications")[1]["applications"] == []
+
+
+def test_a_job_not_wanted_is_in_the_excel_file_without_an_application_date(page):
+    call, _, folder = page
+    assert call("save", {"profile": PROFILE})[0] == 200
+    profile = Profile.from_dict(PROFILE)
+    keywords = profile.dictionary()
+    text = "Ihr Profil\n- Sehr gute Kenntnisse in Tableau und SQL"
+    ad = JobAd("https://example.org/8", "Data Analyst", "Firma", "Ulm", full_text=text, employment_type="Vollzeit")
+    write_outputs([ScoredJob(ad, "test", score_text("Data Analyst", text, keywords, employment_type="Vollzeit"),
+                             read_job(text, "Data Analyst", "Firma", keywords))], folder / "out", keywords=keywords, home="Ulm")
+    job = call("results")[1]["families"]["B01 Data"]["jobs"][0]
+    assert call("remove_job", job | {"reason": "not_wanted"})[0] == 200
+    from openpyxl import load_workbook
+    from jobfilter.export import APPLICATION_COLUMNS
+    book = load_workbook(folder / "out" / "applications.xlsx", read_only=True)
+    row = dict(zip(APPLICATION_COLUMNS, list(book["JOBS"].iter_rows(values_only=True))[1]))
+    book.close()
+    assert row["Status"] == "Not interested" and not row["Applied on"] and row["Proposed CV"] == "B01 Data"
+    assert row["Job description"] and row["Date found"]
