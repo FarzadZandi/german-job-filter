@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="56" fill="#0b5c6b"/>
+  <!-- handle -->
+  <path d="M168 170 L214 216" stroke="#f2a33a" stroke-width="26" stroke-linecap="round"/>
+  <!-- lens -->
+  <circle cx="112" cy="112" r="70" fill="#e2eef0" stroke="#ffffff" stroke-width="16"/>
+  <!-- shirt collar -->
+  <path d="M84 62 L112 84 L140 62" fill="none" stroke="#0b5c6b" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- tie -->
+  <path d="M104 86 L120 86 L116 98 L128 150 L112 168 L96 150 L108 98 Z" fill="#f2a33a"/>
+</svg>
