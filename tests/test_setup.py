@@ -128,7 +128,7 @@ def test_an_incomplete_answer_is_explained(page):
 
 def test_page_lists_the_jobs_by_family_with_what_they_ask(page):
     call, _, folder = page
-    assert call("results")[1] == {"families": {}}
+    assert call("results")[1]["families"] == {}
     profile = Profile.from_dict(PROFILE)
     keywords = profile.dictionary()
     text = "Ihr Profil\n- Sehr gute Kenntnisse in Tableau und SQL\n- Erfahrung mit Python"
@@ -182,3 +182,59 @@ def test_new_job_names_go_to_the_family_they_fit(page):
     new = call("job_names", {"profile": two, "job_names": "Koch", "family": "Koch"})[1]["profile"]["families"]
     assert new[-1] == {"name": "Koch", "titles": ["Koch"], "key_terms": [], "supporting_terms": []}
     assert call("job_names", {"profile": PROFILE, "job_names": "Koch"})[1]["placed"] == {"Koch": "Data"}
+
+
+def _found_jobs(folder):
+    profile = Profile.from_dict(PROFILE)
+    keywords = profile.dictionary()
+    text = "Ihr Profil\n- Sehr gute Kenntnisse in Tableau und SQL\n- Erfahrung mit Python"
+    jobs = []
+    for number, title in enumerate(["Data Analyst", "Data Analyst Vertrieb"]):
+        ad = JobAd(f"https://example.org/{number}", title, "Firma", "Ulm", full_text=text, employment_type="Vollzeit")
+        jobs.append(ScoredJob(ad, "test", score_text(title, text, keywords, employment_type="Vollzeit"),
+                              read_job(text, title, "Firma", keywords)))
+    write_outputs(jobs, folder / "out", keywords=keywords, home="Ulm")
+    return text
+
+
+def test_a_job_marked_applied_or_not_wanted_is_saved_with_its_details_and_leaves_the_list(page):
+    from openpyxl import load_workbook
+    from jobfilter.applied import COLUMNS
+    call, _, folder = page
+    text = _found_jobs(folder)
+    assert call("mark", {"url": "https://example.org/0", "status": "applied"})[0] == 200
+    assert call("mark", {"url": "https://example.org/1", "status": "skipped"})[0] == 200
+    result = call("results")[1]
+    assert result["families"] == {} and result["decided"] == 2
+    sheet = load_workbook(folder / "out" / "my_applications.xlsx")["Jobs"]
+    rows = [dict(zip(COLUMNS, row)) for row in sheet.iter_rows(min_row=2, values_only=True)]
+    applied, skipped = rows
+    assert applied["Job title"] == "Data Analyst" and " ".join(applied["Job description"].split()) == " ".join(text.split())
+    assert applied["Proposed CV"] == "B01 Data" and applied["Has a CV family"] == "yes"
+    assert applied["Status"] == "Applied" and applied["Date applied"] and applied["Date found"]
+    assert skipped["Status"] == "Not wanted" and not skipped["Date applied"]
+    # Marked again: the same row changes, no second row.
+    assert call("mark", {"url": "https://example.org/1", "status": "applied"})[0] == 200
+    sheet = load_workbook(folder / "out" / "my_applications.xlsx")["Jobs"]
+    assert sheet.max_row == 3 and sheet.cell(3, COLUMNS.index("Status") + 1).value == "Applied"
+
+
+def test_a_job_not_in_the_lists_or_an_unknown_choice_is_refused(page):
+    call, _, folder = page
+    _found_jobs(folder)
+    assert call("mark", {"url": "https://example.org/9", "status": "applied"})[0] == 400
+    assert call("mark", {"url": "https://example.org/0", "status": "maybe"})[0] == 400
+
+
+def test_quit_closes_the_app_like_ctrl_c(tmp_path):
+    config = Config.load(tmp_path / "config.yaml", search_path=tmp_path / "my_search.yaml", output_dir=tmp_path / "out")
+    server, app, address = make_server(config, tmp_path / "config.yaml")
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    request = urllib.request.Request(address.split("/?")[0] + "/api/quit", b"{}",
+                                     {"Content-Type": "application/json", "X-Key": app.key})
+    with urllib.request.urlopen(request) as response:
+        assert json.load(response) == {"quit": True}
+    worker.join(5)
+    assert not worker.is_alive()
+    server.server_close()

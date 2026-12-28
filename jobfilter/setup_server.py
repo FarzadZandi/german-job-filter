@@ -22,6 +22,7 @@ import yaml
 from openpyxl import load_workbook
 
 from .adapters.base import JobAd
+from .applied import TRACKER_NAME, TrackerBusy, decided, mark
 from .adapters.careerpage import employment_words
 from .adapters.joblink import link_source
 from .checks import apply
@@ -36,6 +37,7 @@ from .suggest import UnreadableCV, read_cv, suggest
 MAX_REQUEST = 15 * 1024 * 1024
 RESULT_LISTS = ("PRIORITY", "REVIEW", "DE Required")
 RESULT_COLUMNS = ("title", "employer", "location", "distance_km", "score", "url", "must_have", "posted", "other_flags")
+JOB_FILES = ("jobs_vollzeit.xlsx", "jobs_other.xlsx")
 RESULT_LIMIT = 25
 MAX_LINKS = 50
 
@@ -98,6 +100,7 @@ class SetupApp:
     def __init__(self, config: Config, config_path: Path) -> None:
         self.config, self.key = config, secrets.token_urlsafe(24)
         self.run = SearchRun(config_path, config.output_dir)
+        self.server: ThreadingHTTPServer | None = None
 
     def state(self, _: dict[str, Any]) -> dict[str, Any]:
         profile, problem = None, ""
@@ -150,8 +153,11 @@ class SetupApp:
     def results(self, _: dict[str, Any]) -> dict[str, Any]:
         """The jobs found so far, by CV family, best first."""
         families: dict[str, dict[str, Any]] = {}
-        for name in ("jobs_vollzeit.xlsx", "jobs_other.xlsx"):
+        done = decided(self.config.output_dir)
+        for name in JOB_FILES:
             for sheet, row in _rows(self.config.output_dir / name):
+                if str(row.get("url") or "").strip() in done:
+                    continue  # marked as applied or not wanted: it is in my_applications.xlsx
                 if sheet in RESULT_LISTS and row.get("primary_cv_family"):
                     family = families.setdefault(str(row["primary_cv_family"]), {"jobs": [], "total": 0, "asked": []})
                     family["total"] += 1
@@ -163,7 +169,28 @@ class SetupApp:
         for family in families.values():
             family["jobs"].sort(key=lambda job: (RESULT_LISTS.index(job["list"]), -float(job["score"] or 0)))
             family["jobs"] = family["jobs"][:RESULT_LIMIT]
-        return {"families": dict(sorted(families.items()))}
+        return {"families": dict(sorted(families.items())), "decided": len(done), "tracker": TRACKER_NAME}
+
+    def mark(self, data: dict[str, Any]) -> dict[str, Any]:
+        """A button under a job: save it as applied, or as not wanted, in my_applications.xlsx."""
+        url, status = str(data.get("url") or "").strip(), str(data.get("status") or "")
+        if status not in {"applied", "skipped"}:
+            raise ProfileError("Unknown choice.")
+        job = next((row for name in JOB_FILES for _, row in _rows(self.config.output_dir / name)
+                    if str(row.get("url") or "").strip() == url), None)
+        if not url or job is None:
+            raise ProfileError("This job is no longer in the job lists. Search again.")
+        try:
+            return mark(self.config.output_dir, job, status)
+        except TrackerBusy as error:
+            raise ProfileError(str(error)) from error
+
+    def quit(self, _: dict[str, Any]) -> dict[str, Any]:
+        """The Quit button: the same as Ctrl+C in the window. A running search stops and keeps what it read."""
+        self.run.stop()
+        if self.server is not None:
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+        return {"quit": True}
 
     def cv(self, data: dict[str, Any]) -> dict[str, Any]:
         try:
@@ -233,7 +260,8 @@ class SetupApp:
         return {}
 
 
-ACTIONS = ("state", "save", "guide", "read_answer", "one_cv", "job_names", "results", "cv", "start", "add_links", "add_text", "stop", "progress", "folder")
+ACTIONS = ("state", "save", "guide", "read_answer", "one_cv", "job_names", "results", "cv", "start", "add_links", "add_text",
+           "stop", "progress", "folder", "mark", "quit")
 
 
 def _handler(app: SetupApp) -> type[BaseHTTPRequestHandler]:
@@ -290,12 +318,14 @@ def _handler(app: SetupApp) -> type[BaseHTTPRequestHandler]:
 def make_server(config: Config, config_path: Path, port: int = 0) -> tuple[ThreadingHTTPServer, SetupApp, str]:
     app = SetupApp(config, config_path)
     server = ThreadingHTTPServer(("127.0.0.1", port), _handler(app))
+    app.server = server
     return server, app, f"http://127.0.0.1:{server.server_address[1]}/?key={app.key}"
 
 
 def serve(config: Config, config_path: Path, *, port: int = 0, open_browser: bool = True) -> None:
     server, app, address = make_server(config, config_path, port)
-    print(f"Setup page: {address}\nKeep this window open. Press Ctrl+C to close the setup.", flush=True)
+    print(f"Setup page: {address}\nKeep this window open. Press Ctrl+C here, or Quit on the page, to close the app.",
+          flush=True)
     if open_browser:
         threading.Timer(0.4, webbrowser.open, (address,)).start()
     try:
@@ -305,3 +335,4 @@ def serve(config: Config, config_path: Path, *, port: int = 0, open_browser: boo
     finally:
         app.run.stop()
         server.server_close()
+        print("German Job Filter has closed.", flush=True)
