@@ -154,6 +154,7 @@ class Profile:
     exclude_titles: list[str] = field(default_factory=list)
     skip_employers: list[str] = field(default_factory=list)
     career_pages: list[str] = field(default_factory=list)
+    employer_portals: bool = False
     tasks: list[str] = field(default_factory=list)
     tools: list[str] = field(default_factory=list)
     families: list[Family] = field(default_factory=list)
@@ -180,7 +181,7 @@ class Profile:
         for key, default in (("contact_email", ""), ("german_level", "native"), ("level", "professional"),
                              ("uncertain", "review")):
             data[key] = _text(raw.get(key)) or default
-        for key in ("remote", "hide_temp_agencies", "no_travel"):
+        for key in ("remote", "hide_temp_agencies", "no_travel", "employer_portals"):
             data[key] = _yes(raw.get(key, False), key)
         german = data["german_level"]
         data["german_level"] = german.upper() if german.lower() != "native" else "native"
@@ -392,7 +393,11 @@ class Profile:
     def career_sources(self) -> list[str]:
         """The employers' own career pages, as sources for the search."""
         towns = tuple(place.town for place in self.places)
-        return _unique(career_source(page, towns) for page in self.career_pages)
+        own = [career_source(page, towns) for page in self.career_pages]
+        if self.employer_portals:
+            from .employers import employer_sources
+            own += employer_sources(tuple((place.town, place.radius_km) for place in self.places))
+        return _unique(own)
 
     def searches(self) -> list[tuple[str, str]]:
         """(family code, public Jobsuche address) for every title, place and kind of job."""

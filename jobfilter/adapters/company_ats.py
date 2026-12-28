@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping
-from urllib.parse import parse_qs, quote, urlencode, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlencode, urljoin, urlsplit
 
 import yaml
 from bs4 import BeautifulSoup
@@ -14,22 +14,44 @@ from bs4 import BeautifulSoup
 from jobfilter.fetch import Fetcher
 
 from .base import Adapter, JobAd, JobStub
+from .nearby import Near, is_near, near_text, parse_near
 
 
-SUPPORTED_ATS = {"greenhouse", "lever", "ashby", "smartrecruiters"}
+SUPPORTED_ATS = {"greenhouse", "lever", "ashby", "smartrecruiters", "workday", "successfactors", "personio"}
+# Readers that ask the employer's search for each town by name; the others read the whole German list.
+SEARCHED_BY_TOWN = {"workday", "successfactors"}
+PAGES_PER_TOWN = 10
+WORKDAY_PAGE = 20
+_LOCALE = re.compile(r"^[a-z]{2}-[A-Z]{2}$")
+_SF_JOB = re.compile(r"/job/[^/?#]+/\d+/?$")
+_SF_TOTAL = re.compile(r"(\d[\d.,]*)\s*(?:bis|to|–|-)\s*(\d[\d.,]*)\s*(?:von|of)\s*(\d[\d.,]*)", re.I)
+_MANY_PLACES = re.compile(r"^\d+\s+(?:locations|standorte|orte)$", re.I)
+
+
 @dataclass(frozen=True)
 class CompanySpec:
     name: str
     ats: str
     token: str
     active: bool = True
+    host: str = ""
 
 
-def company_source_url(spec: CompanySpec, location_terms: Iterable[str] = ()) -> str:
+def company_source_url(spec: CompanySpec, location_terms: Iterable[str] = (), near: Near = (),
+                       towns: Iterable[str] = ()) -> str:
+    """The source address of one employer. `near` keeps only jobs within the person's radius; `towns` are the
+    names the employer's own search is asked for (Workday, SuccessFactors)."""
     query = {"name": spec.name}
     terms = tuple(str(term).strip() for term in location_terms if str(term).strip())
     if terms:
         query["locations"] = "|".join(terms)
+    if spec.host:
+        query["host"] = spec.host
+    if near:
+        query["near"] = near_text(near)
+    towns = tuple(dict.fromkeys(str(town).strip() for town in towns if str(town).strip()))
+    if towns:
+        query["towns"] = "|".join(towns)
     return f"company-ats://{spec.ats}/{quote(spec.token, safe='')}?{urlencode(query)}"
 
 
@@ -54,6 +76,7 @@ def load_company_sources(path: str | Path, location_terms: Iterable[str] = ()) -
             name=str(row.get("name") or row.get("company_name") or "").strip(),
             ats=str(row.get("ats") or row.get("ats_type") or "").strip().casefold(),
             token=str(row.get("token") or row.get("board_token") or "").strip(),
+            host=str(row.get("host") or "").strip().casefold(),
         )
         if not spec.name or not spec.token:
             raise ValueError(f"Company entry {index} needs name and token")
@@ -102,6 +125,50 @@ def _employment_type(title: str, structured: object = "") -> str:
     return "Vollzeit"
 
 
+def _job_kind(title: str, time_type: object = "") -> str:
+    """Werkstudent and Praktikum from the title first, then the portal's full-time or part-time field."""
+    kind = _employment_type(title)
+    if kind != "Vollzeit":
+        return kind
+    text = str(time_type or "").casefold()
+    if any(word in text for word in ("part", "teil")):
+        return "Teilzeit"
+    if any(word in text for word in ("intern", "praktik")):
+        return "Praktikum"
+    return "Vollzeit"
+
+
+def _number(text: str) -> int:
+    digits = re.sub(r"[^\d]", "", text or "")
+    return int(digits) if digits else 0
+
+
+def successfactors_rows(html: str, base: str) -> list[tuple[str, str, str]]:
+    """(address, title, location) of the jobs on one SuccessFactors search page. Each job's link appears twice
+    (wide and narrow screens); the place is the row's jobLocation, else the row's other text."""
+    soup = BeautifulSoup(html or "", "lxml")
+    found: dict[str, tuple[str, str]] = {}
+    for anchor in soup.find_all("a", href=True):
+        url = urljoin(base, str(anchor["href"]).strip()).split("#")[0]
+        if urlsplit(url).hostname != urlsplit(base).hostname or not _SF_JOB.search(urlsplit(url).path):
+            continue
+        title = " ".join(anchor.get_text(" ").split())
+        if not title or url in found and found[url][0]:
+            continue
+        row = anchor.find_parent("tr") or anchor.find_parent("li") or anchor.parent
+        place = row.select_one(".jobLocation, [class*=location], [class*=Location]") if row else None
+        location = " ".join((place.get_text(" ") if place else "").split())
+        if not location and row:
+            location = " ".join(row.get_text(" ").replace(title, " ").split())[:120]
+        found[url] = (title, location)
+    return [(url, title, location) for url, (title, location) in found.items()]
+
+
+def successfactors_total(html: str) -> int | None:
+    found = _SF_TOTAL.search(" ".join(BeautifulSoup(html or "", "lxml").get_text(" ").split()))
+    return _number(found.group(3)) if found else None
+
+
 def _location_relevant(location: str, location_terms: Iterable[str]) -> bool:
     normalized = location.casefold()
     ascii_variants = (
@@ -123,13 +190,22 @@ class CompanyATSAdapter(Adapter):
         if parts.scheme != "company-ats":
             raise ValueError(f"Not a company ATS source: {source_url}")
         self.ats = parts.netloc.casefold()
-        self.token = parts.path.strip("/")
+        self.token = unquote(parts.path.strip("/"))
         self.company = parse_qs(parts.query).get("name", [self.token])[0].strip()
+        query = parse_qs(parts.query)
         self.location_terms = tuple(
-            term for term in parse_qs(parts.query).get("locations", ["germany|deutschland"])[0].split("|") if term
+            term for term in query.get("locations", ["germany|deutschland"])[0].split("|") if term
         )
+        self.host = query.get("host", [""])[0].strip().casefold()
+        self.near = parse_near(query.get("near", [""])[0])
+        self.towns = tuple(town for town in query.get("towns", [""])[0].split("|") if town)
+        self.last_note = ""
         if self.ats not in SUPPORTED_ATS or not self.token:
             raise ValueError(f"Invalid company ATS source: {source_url}")
+        if self.ats in {"workday", "successfactors"} and not self.host:
+            raise ValueError(f"{self.ats} needs the portal's host: {source_url}")
+        if self.ats == "workday" and "/" not in self.token:
+            raise ValueError(f"workday needs tenant/site as its token: {source_url}")
         self.name = f"company:{self.ats}"
         self.pages_walked = 0
         self.last_total_results: int | None = None
@@ -145,16 +221,27 @@ class CompanyATSAdapter(Adapter):
             raise ValueError(f"Company ATS detail was not cached for {stub.url}") from exc
         if ad.raw_meta.get("detail_pending"):
             # Fetched here, not during listing, so only unseen jobs cost a request.
-            ad = self._smartrecruiters_detail(ad, fetch)
+            detail = {"workday": self._workday_detail, "successfactors": self._successfactors_detail,
+                      }.get(self.ats, self._smartrecruiters_detail)
+            ad = detail(ad, fetch)
             self._ads[stub.url] = ad
         return ad
 
     def _store(self, ads: Iterable[JobAd]) -> Iterator[JobStub]:
         for ad in ads:
-            if not ad.url or not ad.title or not _location_relevant(ad.location, self.location_terms):
+            if not ad.url or not ad.title or not self._relevant(ad):
                 continue
             self._ads[ad.url] = ad
             yield JobStub(ad.url, ad.title, ad.employer, ad.location, ad.posted_date)
+
+    def _relevant(self, ad: JobAd) -> bool:
+        if not self.near:
+            return _location_relevant(ad.location, self.location_terms)
+        # A job the portal found for a town by name, listed as "3 Locations", is kept: its page names the places.
+        return is_near(ad.location, self.near) or bool(ad.raw_meta.get("found_for_town"))
+
+    def _pages(self, max_pages: int | None) -> int:
+        return min(max_pages, PAGES_PER_TOWN) if max_pages else PAGES_PER_TOWN
 
     @staticmethod
     def _json(fetch: Fetcher, url: str) -> Any:
@@ -162,6 +249,9 @@ class CompanyATSAdapter(Adapter):
 
     def _greenhouse(self, fetch: Fetcher) -> list[JobAd]:
         url = f"https://boards-api.greenhouse.io/v1/boards/{quote(self.token, safe='')}/jobs?content=true"
+        if ".eu." in self.host:
+            # Boards kept in Greenhouse's EU region answer at the EU address.
+            url = url.replace("boards-api.greenhouse.io", "boards-api.eu.greenhouse.io")
         data = self._json(fetch, url)
         self.pages_walked += 1
         rows = data.get("jobs", []) if isinstance(data, Mapping) else []
@@ -340,6 +430,150 @@ class CompanyATSAdapter(Adapter):
             } | {"detail_loaded": True},
         )
 
+    # ------------------------------------------------------------------------------------------------- Workday
+    def _workday_base(self) -> str:
+        tenant, site = self.token.split("/", 1)
+        return f"https://{self.host}/wday/cxs/{quote(tenant, safe='')}/{quote(site, safe='')}"
+
+    def _workday(self, fetch: Fetcher, max_pages: int | None = None) -> list[JobAd]:
+        """Workday's public job search, which the portal's own page calls: one question per town, 20 jobs a page."""
+        site = self.token.split("/", 1)[1]
+        base = self._workday_base()
+        ads: dict[str, JobAd] = {}
+        for town in self.towns or ("",):
+            offset, total = 0, None
+            for _ in range(self._pages(max_pages)):
+                payload = {"appliedFacets": {}, "limit": WORKDAY_PAGE, "offset": offset, "searchText": town}
+                data = json.loads(fetch.post_json(f"{base}/jobs", payload).text)
+                self.pages_walked += 1
+                rows = (data.get("jobPostings") or []) if isinstance(data, Mapping) else []
+                if total is None:
+                    total = int(data.get("total") or 0) if isinstance(data, Mapping) else 0
+                for row in rows:
+                    path = str(row.get("externalPath") or "").strip()
+                    title = str(row.get("title") or "").strip()
+                    if not path or not title:
+                        continue
+                    location = str(row.get("locationsText") or "").strip()
+                    many = bool(_MANY_PLACES.match(location))
+                    ads.setdefault(f"https://{self.host}/{site}{path}", JobAd(
+                        url=f"https://{self.host}/{site}{path}",
+                        title=title,
+                        employer=self.company,
+                        location=location,
+                        employment_type=_job_kind(title),
+                        raw_meta={"ats": self.ats, "board_token": self.token, "detail_pending": True,
+                                  "detail_api": f"{base}{path}", "found_for_town": town if many and town else ""},
+                    ))
+                offset += WORKDAY_PAGE
+                if not rows or offset >= (total or 0):
+                    break
+        self.last_total_results = len(ads)
+        return list(ads.values())
+
+    def _workday_detail(self, ad: JobAd, fetch: Fetcher) -> JobAd:
+        data = self._json(fetch, str(ad.raw_meta["detail_api"]))
+        self.pages_walked += 1
+        info = (data.get("jobPostingInfo") or {}) if isinstance(data, Mapping) else {}
+        places = [str(info.get("location") or "").strip(), *map(str, info.get("additionalLocations") or [])]
+        location = "; ".join(dict.fromkeys(place.strip() for place in places if place and place.strip()))
+        organisation = (data.get("hiringOrganization") or {}).get("name") if isinstance(data, Mapping) else ""
+        return replace(
+            ad,
+            url=str(info.get("externalUrl") or "").strip() or ad.url,
+            title=str(info.get("title") or "").strip() or ad.title,
+            employer=self.company or str(organisation or ""),
+            location=location or ad.location,
+            posted_date=_date_text(info.get("startDate")) or ad.posted_date,
+            full_text=_plain_text(info.get("jobDescription")),
+            employment_type=_job_kind(ad.title, info.get("timeType")),
+            raw_meta={key: value for key, value in ad.raw_meta.items() if key != "detail_pending"}
+            | {"detail_loaded": True, "job_id": str(info.get("jobReqId") or "")},
+        )
+
+    # ------------------------------------------------------------------------------------------ SuccessFactors
+    def _successfactors(self, fetch: Fetcher, max_pages: int | None = None) -> list[JobAd]:
+        """A SuccessFactors career site's search page, read as HTML: one search per town, 25 jobs a page."""
+        ads: dict[str, JobAd] = {}
+        for town in self.towns or ("",):
+            start = 0
+            for _ in range(self._pages(max_pages)):
+                url = (f"https://{self.host}/search/?q=&locationsearch={quote(town)}"
+                       f"&startrow={start}")
+                page = fetch.get(url)
+                self.pages_walked += 1
+                rows = successfactors_rows(page.text, getattr(page, "url", "") or url)
+                total = successfactors_total(page.text)
+                for job_url, title, location in rows:
+                    ads.setdefault(job_url, JobAd(
+                        url=job_url, title=title, employer=self.company, location=location,
+                        employment_type=_job_kind(title),
+                        raw_meta={"ats": self.ats, "board_token": self.token, "detail_pending": True},
+                    ))
+                start += len(rows)
+                if not rows or total is None or start >= total:
+                    break
+        if not ads:
+            self.last_note = f"{self.company} ({self.host}) showed no job links on its search page"
+        self.last_total_results = len(ads)
+        return list(ads.values())
+
+    def _successfactors_detail(self, ad: JobAd, fetch: Fetcher) -> JobAd:
+        from .careerpage import CareerPageAdapter
+
+        html = fetch.get(ad.url, cache_detail=True).text
+        self.pages_walked += 1
+        parsed = CareerPageAdapter().parse_detail(html, ad.url)
+        soup = BeautifulSoup(html or "", "lxml")
+        body = soup.select_one("[itemprop=description], .jobdescription, .job-description, .jobDisplay")
+        place = soup.select_one("[itemprop=jobLocation], .jobGeoLocation, .jobLocation")
+        posted = soup.select_one("[itemprop=datePosted]")
+        text = body.get_text("\n", strip=True) if body else parsed.full_text
+        return replace(
+            ad,
+            location=" ".join(place.get_text(" ").split()) if place else ad.location,
+            posted_date=_date_text(posted.get("content") or posted.get_text(" ")) if posted else parsed.posted_date,
+            full_text=text,
+            employment_type=_job_kind(ad.title, parsed.employment_type),
+            raw_meta={key: value for key, value in ad.raw_meta.items() if key != "detail_pending"} | {"detail_loaded": True},
+        )
+
+    # ----------------------------------------------------------------------------------------------- Personio
+    def _personio(self, fetch: Fetcher, max_pages: int | None = None) -> list[JobAd]:
+        """Personio's public XML feed of one employer: every open job with its whole text."""
+        host = self.host or f"{self.token}.jobs.personio.de"
+        text = fetch.get(f"https://{host}/xml?language=de").text
+        self.pages_walked += 1
+        soup = BeautifulSoup(text or "", "xml")
+        ads = []
+        for position in soup.find_all("position"):
+            def value(name: str) -> str:
+                tag = position.find(name, recursive=False)
+                return " ".join(tag.get_text(" ").split()) if tag else ""
+            job_id, title = value("id"), value("name")
+            offices = [value("office"), *(" ".join(tag.get_text(" ").split())
+                                          for tag in position.select("additionalOffices > office"))]
+            sections = []
+            for part in position.find_all("jobDescription"):
+                name, body = part.find("name"), part.find("value")
+                if name and name.get_text(strip=True):
+                    sections.append(name.get_text(strip=True))
+                if body:
+                    sections.append(_plain_text(body.get_text()))
+            kind = value("employmentType")
+            ads.append(JobAd(
+                url=f"https://{host}/job/{quote(job_id, safe='')}?language=de",
+                title=title,
+                employer=self.company,
+                location="; ".join(dict.fromkeys(office for office in offices if office)),
+                posted_date=_date_text(value("createdAt")),
+                full_text="\n\n".join(section for section in sections if section),
+                employment_type="Praktikum" if kind.casefold() == "intern" else _job_kind(title, value("schedule")),
+                raw_meta={"ats": self.ats, "board_token": self.token},
+            ))
+        self.last_total_results = len(ads)
+        return ads
+
     def iter_listing(self, url: str, fetch: Fetcher, max_pages: int | None) -> Iterator[JobStub]:
         loaders = {
             "greenhouse": self._greenhouse,
@@ -347,4 +581,11 @@ class CompanyATSAdapter(Adapter):
             "ashby": self._ashby,
             "smartrecruiters": self._smartrecruiters,
         }
-        yield from self._store(loaders[self.ats](fetch))
+        if self.ats == "workday":
+            yield from self._store(self._workday(fetch, max_pages))
+        elif self.ats == "successfactors":
+            yield from self._store(self._successfactors(fetch, max_pages))
+        elif self.ats == "personio":
+            yield from self._store(self._personio(fetch, max_pages))
+        else:
+            yield from self._store(loaders[self.ats](fetch))

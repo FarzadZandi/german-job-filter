@@ -75,6 +75,7 @@ The jobs in this picture are made up.
 | The employer's own page | The full text, when the Jobsuche only links to it | Yes |
 | Career pages of employers you choose | Every job the page lists, if the list is a plain web page | When you add one |
 | Company boards on [Greenhouse](https://www.greenhouse.com), [Lever](https://www.lever.co), [Ashby](https://www.ashbyhq.com) or [SmartRecruiters](https://www.smartrecruiters.com) | Jobs in Germany of companies you choose | When you add one |
+| Job portals of large employers ([list](jobfilter/data/employers.csv)) | Jobs within your distance from about 40 employers that post many jobs only on their own portal, on Workday, SuccessFactors, Personio, Greenhouse or SmartRecruiters | When you tick it under **More places to search** |
 | Links you paste | Single jobs you found, from the Jobsuche or an employer's page | When you add one |
 | A CSV file | Jobs you exported yourself, for example from Indeed | When you add one |
 
@@ -221,7 +222,16 @@ jobfilter setup
 | `jobfilter suggest cv.docx` | Prints titles, skills and tools found in a CV |
 | `jobfilter score-text --title "Data Analyst" --file ad.txt` | Scores a saved ad and prints every reason |
 
-Career pages are added on the page. For a CSV file or a long list of company boards, copy `config.example.yaml` to `config.yaml` and see `companies.example.yaml`.
+Career pages are added on the page. **Large employers:** tick *Also search the job portals of large employers near my
+places* (or set `employer_portals: true` in `my_search.yaml`). [`jobfilter/data/employers.csv`](jobfilter/data/employers.csv)
+lists about 200 employers in Germany (DAX, MDAX, the largest private and public employers, and many in
+Baden-Württemberg) with their job portal. Those marked `searched` are read by the app: Workday and SuccessFactors
+portals are asked for each of your towns by name, and for the employer's head office when it is within your distance;
+jobs outside your distance are left out before their page is opened. Those marked `own career page` have a plain list
+page you can add as one of your career pages. Those marked `not readable yet` build their list with JavaScript. To
+refresh the list from a new research table, run `python tools/employers_from_research.py <table.csv>`.
+
+For a CSV file or a long list of company boards, copy `config.example.yaml` to `config.yaml` and see `companies.example.yaml`.
 
 </details>
 

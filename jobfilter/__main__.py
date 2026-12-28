@@ -96,7 +96,12 @@ def _command(args: argparse.Namespace) -> int:
         for code, family in profile.codes():
             own = [url for name, url in searches if name == code]
             print(f"{code} {family.name}: {len(own)} searches, for example {own[0]}")
-        print(f"The profile is valid: {len(profile.families)} CV families, {len(searches)} searches, {len(profile.career_pages)} career pages.")
+        portals = ""
+        if profile.employer_portals:
+            from .employers import searched
+            portals = f", {len(searched())} employer portals"
+        print(f"The profile is valid: {len(profile.families)} CV families, {len(searches)} searches, "
+              f"{len(profile.career_pages)} career pages{portals}.")
         return 0
     if args.command == "score-text":
         result = score_text(args.title, args.file.read_text(encoding="utf-8"), keywords, config.thresholds, employment_type=args.employment_type)

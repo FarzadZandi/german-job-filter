@@ -84,7 +84,8 @@ class Fetcher:
             if remaining > 0:
                 time.sleep(remaining)
 
-    def _send(self, url: str, *, robots_request: bool = False, **kwargs: object) -> requests.Response:
+    def _send(self, url: str, *, robots_request: bool = False, json_body: object = None,
+              **kwargs: object) -> requests.Response:
         host = urlsplit(url).netloc.lower()
         if not robots_request and host in self._blocked_hosts:
             status = self._blocked_hosts[host]
@@ -95,7 +96,11 @@ class Fetcher:
         for attempt in range(attempts):
             self._wait(host)
             try:
-                response = self.session.get(url, timeout=self.config.request_timeout, **kwargs)
+                if json_body is None:
+                    response = self.session.get(url, timeout=self.config.request_timeout, **kwargs)
+                else:
+                    # A public search form that takes its question as JSON (Workday). Same rules as a GET.
+                    response = self.session.post(url, json=json_body, timeout=self.config.request_timeout, **kwargs)
             except requests.RequestException as exc:
                 self._last_request_at[host] = time.monotonic()
                 self._request_counts[host] = self._request_counts.get(host, 0) + 1
@@ -202,3 +207,9 @@ class Fetcher:
                 encoding="utf-8",
             )
         return result
+
+    def post_json(self, url: str, payload: object) -> FetchResult:
+        """Ask a public job search that takes JSON. robots.txt, delays and blocks apply as for get(); nothing is cached."""
+        self.check_allowed(url)
+        response = self._send(url, json_body=payload, headers={"Accept": "application/json"})
+        return FetchResult(response.url, _decoded(response), response.status_code, response.headers.get("Content-Type", ""))

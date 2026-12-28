@@ -135,7 +135,9 @@ h3{font-size:17px;margin:24px 0 8px}
 <div class="actions"><button type="button" class="main" id="start">Search</button><button type="button" id="stop" hidden>Stop</button></div>
 <details><summary>More places to search</summary>
 <div style="margin-top:12px"><label for="pages">Career pages of employers, one address per line</label><textarea id="pages" placeholder="https://www.example.com/karriere/stellenangebote"></textarea>
-<p class="hint">Use the page that lists the employer's jobs. Boards on Greenhouse, Lever, Ashby and SmartRecruiters work too. They are read in every search.</p></div></details>
+<p class="hint">Use the page that lists the employer's jobs. Boards on Greenhouse, Lever, Ashby and SmartRecruiters work too. They are read in every search.</p>
+<label class="inline" style="margin-top:12px"><input type="checkbox" id="portals"> Also search the job portals of large employers near my places</label>
+<p class="hint">About 40 employers such as Bosch, Kaufland, Lidl, Würth, Kärcher, TRUMPF, Volkswagen and Fraunhofer post many jobs only on their own portals. Only jobs within your distance are read. The full list with every portal is in employers.csv in the app's data folder; an employer marked "own career page" there can be added above.</p></div></details>
 <details><summary>Add a job you found yourself</summary>
 <div style="margin-top:12px"><label for="links">Links to jobs, one per line</label><textarea id="links" placeholder="https://www.arbeitsagentur.de/jobsuche/jobdetail/..."></textarea>
 <p class="hint">Links from the Jobsuche and from employers are read directly. XING, LinkedIn, StepStone, Indeed, Glassdoor, kununu and Monster do not allow programs, so the same job is looked for in the Jobsuche.</p>
@@ -218,10 +220,10 @@ function group(title,items,target){if(!items.length)return[];
 function read(){return{contact_email:$("email").value.trim(),
   places:[...$("places").children].map(p=>({town:p.querySelector(".town").value.trim(),radius_km:+p.querySelector(".radius").value})).filter(p=>p.town),
   remote:$("remote").checked,formats:[...$("formats").querySelectorAll("input:checked")].map(x=>x.value),
-  german_level:$("german").value,level:$("level").value,hide_temp_agencies:$("agencies").checked,no_travel:$("travel").checked,skip_employers:lines($("skip").value),career_pages:lines($("pages").value),uncertain:$("uncertain").value,
+  german_level:$("german").value,level:$("level").value,hide_temp_agencies:$("agencies").checked,no_travel:$("travel").checked,skip_employers:lines($("skip").value),career_pages:lines($("pages").value),employer_portals:$("portals").checked,uncertain:$("uncertain").value,
   exclude_titles:lines($("exclude").value),tasks:lines($("tasks").value),tools:lines($("tools").value),
   families:[...$("families").children].map(f=>({name:f.querySelector(".name").value.trim(),titles:lines(f.querySelector(".titles").value),key_terms:lines(f.querySelector(".key").value),supporting_terms:lines(f.querySelector(".sup").value)}))}}
-function show(p){$("places").replaceChildren();$("families").replaceChildren();if(p.contact_email)$("email").value=p.contact_email;$("remote").checked=p.remote;$("german").value=p.german_level;$("level").value=p.level;$("agencies").checked=p.hide_temp_agencies;$("travel").checked=p.no_travel;$("skip").value=p.skip_employers.join("\n");$("pages").value=p.career_pages.join("\n");$("uncertain").value=p.uncertain;
+function show(p){$("places").replaceChildren();$("families").replaceChildren();if(p.contact_email)$("email").value=p.contact_email;$("remote").checked=p.remote;$("german").value=p.german_level;$("level").value=p.level;$("agencies").checked=p.hide_temp_agencies;$("travel").checked=p.no_travel;$("skip").value=p.skip_employers.join("\n");$("pages").value=p.career_pages.join("\n");$("portals").checked=!!p.employer_portals;$("uncertain").value=p.uncertain;
   $("exclude").value=p.exclude_titles.join("\n");$("tasks").value=p.tasks.join("\n");$("tools").value=p.tools.join("\n");
   $("formats").querySelectorAll("input").forEach(x=>x.checked=p.formats.includes(x.value));p.places.forEach(addPlace);p.families.forEach(addFamily);$("level").onchange()}
 const oneWay=()=>document.querySelector("[name=way]:checked").value==="one";
@@ -320,7 +322,7 @@ $("quit").onclick=async()=>{if(!confirm("Close the job filter? A running search 
 document.addEventListener("keydown",e=>{if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.code==="KeyQ"){e.preventDefault();$("quit").click()}});
 (async()=>{try{const s=await api("state");choices=s.choices;fill($("german"),choices.german);fill($("level"),choices.levels);
   $("formats").replaceChildren(...choices.formats.map(v=>el("label",{},el("input",{type:"checkbox",value:v}),NAMES[v])));
-  show(s.profile||{contact_email:"",places:[{town:"",radius_km:25}],remote:false,formats:["vollzeit"],german_level:"native",level:"professional",hide_temp_agencies:false,no_travel:false,skip_employers:[],career_pages:[],uncertain:"review",exclude_titles:[],tasks:[],tools:[],families:[{name:"",titles:[],key_terms:[],supporting_terms:[]}]});
+  show(s.profile||{contact_email:"",places:[{town:"",radius_km:25}],remote:false,formats:["vollzeit"],german_level:"native",level:"professional",hide_temp_agencies:false,no_travel:false,skip_employers:[],career_pages:[],employer_portals:false,uncertain:"review",exclude_titles:[],tasks:[],tools:[],families:[{name:"",titles:[],key_terms:[],supporting_terms:[]}]});
   mine();if(s.problem)say(s.problem,"bad");await jobs();await apps();progress(await api("progress"))}catch(e){say(e.message,"bad")}})();
 </script>
 </body>

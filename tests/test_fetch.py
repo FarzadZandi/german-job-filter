@@ -103,3 +103,21 @@ def test_blocked_external_host_is_not_requested_again_during_run(tmp_path, monke
     with pytest.raises(SiteBlocked, match="previously returned HTTP 403"):
         fetcher.get("https://example.com/jobs/2")
     assert session.calls == ["https://example.com/robots.txt", "https://example.com/jobs/1"]
+
+
+class PostSession(Session):
+    def post(self, url, json=None, **kwargs):
+        self.calls.append(("POST", url, json))
+        return next(self.responses)
+
+
+def test_a_json_search_obeys_robots_txt_like_a_page(tmp_path, monkeypatch):
+    monkeypatch.setattr("jobfilter.fetch.time.sleep", lambda _: None)
+    session = PostSession([Response("https://example.com/robots.txt", "User-agent: *\nDisallow: /wday/"),
+                           Response("https://other.example/robots.txt", "User-agent: *\nAllow: /"),
+                           Response("https://other.example/api/jobs", '{"total": 0}', content_type="application/json")])
+    fetcher = Fetcher(config(tmp_path), session)
+    with pytest.raises(RobotsDisallowed):
+        fetcher.post_json("https://example.com/wday/cxs/x/y/jobs", {"limit": 20})
+    assert fetcher.post_json("https://other.example/api/jobs", {"limit": 20}).text == '{"total": 0}'
+    assert session.calls[-1] == ("POST", "https://other.example/api/jobs", {"limit": 20})
