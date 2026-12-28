@@ -51,6 +51,9 @@ You need Python 3.11 or newer ([Windows](https://www.python.org/downloads/window
 
 **Mark each job.** Under every job are **Applied** and **Not interested**. **Applied** asks which CV you used, the date and an optional note. Either button takes the job off the list (Undo puts it back) and moves it to the sheet REMOVED in the Excel lists. Applications appear in step 4, where you change their status when you hear back: Applied, Interview, Rejected, Offer or Withdrawn. `out/applications.xlsx` holds every job you took off the list, with its title, employer, the full description of the ad, the proposed CV family, whether it has one, the CV you used, the status, the date it was found and the date you applied.
 
+The app opens in a window of its own (Edge or Chrome in app mode; otherwise your usual browser). On Windows the
+first start also makes a **German Job Filter** shortcut with the app's logo in the folder; pin it to the taskbar.
+
 **Close the app** with **Close the app** at the top of the page, or **Alt+Q**. It is the same as Ctrl+C in the app's window: a running search stops and keeps what it has read.
 
 **Add job names at any time.** Type them on the page, for example `Reporting Analyst, Controller`. Each goes to the CV family it fits best, or to the one you choose, and the next search includes it.

@@ -7,10 +7,12 @@ import json
 import os
 import re
 import secrets
+import shutil
 import signal
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -326,7 +328,7 @@ def _handler(app: SetupApp) -> type[BaseHTTPRequestHandler]:
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
-                             "script-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'")
+                             "script-src 'unsafe-inline'; img-src data:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(body)
 
@@ -341,7 +343,8 @@ def _handler(app: SetupApp) -> type[BaseHTTPRequestHandler]:
             if not self._local() or self.path != f"/?key={app.key}":
                 return self._json(404, {"error": "Open the page with the address the program printed."})
             page = files("jobfilter").joinpath("data/setup.html").read_text(encoding="utf-8")
-            self._send(200, page.replace("__KEY__", app.key).encode("utf-8"), "text/html")
+            page = page.replace("__KEY__", app.key).replace("__LOGO__", _logo())
+            self._send(200, page.encode("utf-8"), "text/html")
 
         def do_POST(self) -> None:  # noqa: N802
             name = self.path.removeprefix("/api/")
@@ -364,6 +367,51 @@ def _handler(app: SetupApp) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
+def _logo() -> str:
+    """The logo as a data address, so the page and its window icon need no second request."""
+    data = files("jobfilter").joinpath("data/logo.png").read_bytes()
+    return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+
+
+def _app_browser() -> str:
+    """Edge or Chrome, which can show the page as a window of its own (app mode), or ""."""
+    if os.name == "nt":
+        roots = [os.environ.get(name, "") for name in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA")]
+        tails = (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe")
+        candidates = [os.path.join(root, tail) for tail in tails for root in roots if root]
+    elif sys.platform == "darwin":
+        candidates = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                      "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+                      "/Applications/Chromium.app/Contents/MacOS/Chromium"]
+    else:
+        candidates = [shutil.which(name) or "" for name in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge")]
+    return next((path for path in candidates if path and os.path.isfile(path)), "")
+
+
+def open_window(address: str, profile_dir: Path, on_close=None) -> None:
+    """Show the app in a window of its own. Closing that window closes the app. Without Edge or Chrome, the
+    page opens in the usual browser."""
+    browser = _app_browser()
+    if not browser:
+        webbrowser.open(address)
+        return
+    profile_dir.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
+    # A profile of its own makes the window a separate program, so the app knows when it is closed.
+    process = subprocess.Popen([browser, f"--app={address}", f"--user-data-dir={profile_dir}", "--window-size=1100,900",
+                                "--no-first-run", "--no-default-browser-check"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def watch() -> None:
+        process.wait()
+        if time.monotonic() - started < 5:
+            webbrowser.open(address)  # the window did not stay open: use the usual browser
+        elif on_close:
+            on_close()
+
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def make_server(config: Config, config_path: Path, port: int = 0) -> tuple[ThreadingHTTPServer, SetupApp, str]:
     app = SetupApp(config, config_path)
     server = ThreadingHTTPServer(("127.0.0.1", port), _handler(app))
@@ -375,7 +423,7 @@ def serve(config: Config, config_path: Path, *, port: int = 0, open_browser: boo
     server, app, address = make_server(config, config_path, port)
     print(f"Setup page: {address}\nKeep this window open. Press Ctrl+C, or the button Close the app on the page, to close it.", flush=True)
     if open_browser:
-        threading.Timer(0.4, webbrowser.open, (address,)).start()
+        threading.Timer(0.4, open_window, (address, config.cache_dir / "window", server.shutdown)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -285,3 +285,27 @@ def test_a_job_not_wanted_is_in_the_excel_file_without_an_application_date(page)
     book.close()
     assert row["Status"] == "Not interested" and not row["Applied on"] and row["Proposed CV"] == "B01 Data"
     assert row["Job description"] and row["Date found"]
+
+
+def test_the_app_window_falls_back_to_the_usual_browser_and_closes_the_app_when_closed(tmp_path, monkeypatch):
+    import sys as _sys
+    from jobfilter import setup_server
+    opened, closed = [], []
+    monkeypatch.setattr(setup_server.webbrowser, "open", opened.append)
+    monkeypatch.setattr(setup_server, "_app_browser", lambda: "")
+    setup_server.open_window("http://127.0.0.1:1/?key=k", tmp_path / "w")
+    assert opened == ["http://127.0.0.1:1/?key=k"]
+    # A window that stays open, then closes: the app closes with it.
+    fake = tmp_path / "browser.py"
+    fake.write_text("import time; time.sleep(0.3)")
+    monkeypatch.setattr(setup_server, "_app_browser", lambda: _sys.executable)
+    real_popen = setup_server.subprocess.Popen
+    monkeypatch.setattr(setup_server.subprocess, "Popen", lambda args, **kw: real_popen([_sys.executable, str(fake)], **kw))
+    monkeypatch.setattr(setup_server.time, "monotonic", iter([0.0, 10.0]).__next__)
+    setup_server.open_window("http://127.0.0.1:1/?key=k", tmp_path / "w", on_close=lambda: closed.append(True))
+    import time as _time
+    for _ in range(50):
+        if closed:
+            break
+        _time.sleep(0.05)
+    assert closed == [True] and opened == ["http://127.0.0.1:1/?key=k"]

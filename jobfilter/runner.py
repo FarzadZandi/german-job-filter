@@ -202,7 +202,13 @@ def run(
         waiting: dict[str, list[str]] = {}
         for url in urls:
             waiting.setdefault((groups or {}).get(url) or url, []).append(url)
-        streams = {name: _stream(members, fetcher, page_cap, stats) for name, members in waiting.items()}
+        # Sources take turns, one new ad each. The first turn moves on by one source every run, so with a small
+        # limit the sources at the end of the list (employer portals) are reached in later runs too.
+        order = list(waiting)
+        if len(order) > 1:
+            shift = run_id % len(order)
+            order = order[shift:] + order[:shift]
+        streams = {name: _stream(waiting[name], fetcher, page_cap, stats) for name in order}
         capped = False
         while streams and not capped:
             for name in list(streams):

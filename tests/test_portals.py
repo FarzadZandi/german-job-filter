@@ -159,4 +159,6 @@ def test_the_profile_adds_the_employer_portals_only_when_asked():
     base = {"places": [{"town": "Heilbronn", "radius_km": 25}], "families": [{"name": "Daten", "titles": ["Data Analyst"]}]}
     assert not any(url.startswith("company-ats:") for url in Profile.from_dict(base).career_sources())
     with_portals = Profile.from_dict(base | {"employer_portals": True}).career_sources()
-    assert len(with_portals) == len(searched())
+    from jobfilter.employers import local_pages
+    assert len(with_portals) == len(searched()) + len(local_pages((("Heilbronn", 25),)))
+    assert any(url.startswith("career-page:") for url in with_portals)

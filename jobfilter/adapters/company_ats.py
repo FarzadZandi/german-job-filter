@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
@@ -15,6 +16,8 @@ from jobfilter.fetch import Fetcher
 
 from .base import Adapter, JobAd, JobStub
 from .nearby import Near, is_near, near_text, parse_near
+
+LOGGER = logging.getLogger(__name__)
 
 
 SUPPORTED_ATS = {"greenhouse", "lever", "ashby", "smartrecruiters", "workday", "successfactors", "personio"}
@@ -206,7 +209,8 @@ class CompanyATSAdapter(Adapter):
             raise ValueError(f"{self.ats} needs the portal's host: {source_url}")
         if self.ats == "workday" and "/" not in self.token:
             raise ValueError(f"workday needs tenant/site as its token: {source_url}")
-        self.name = f"company:{self.ats}"
+        # Each employer is its own source in the summary and the lists: "Kaufland (successfactors)".
+        self.name = f"{self.company} ({self.ats})"
         self.pages_walked = 0
         self.last_total_results: int | None = None
         self._ads: dict[str, JobAd] = {}
@@ -582,10 +586,14 @@ class CompanyATSAdapter(Adapter):
             "smartrecruiters": self._smartrecruiters,
         }
         if self.ats == "workday":
-            yield from self._store(self._workday(fetch, max_pages))
+            ads = self._workday(fetch, max_pages)
         elif self.ats == "successfactors":
-            yield from self._store(self._successfactors(fetch, max_pages))
+            ads = self._successfactors(fetch, max_pages)
         elif self.ats == "personio":
-            yield from self._store(self._personio(fetch, max_pages))
+            ads = self._personio(fetch, max_pages)
         else:
-            yield from self._store(loaders[self.ats](fetch))
+            ads = loaders[self.ats](fetch)
+        stubs = list(self._store(ads))
+        where = "within your distance" if self.near else "in Germany"
+        LOGGER.info("Employer portal %s: %s of %s listed jobs %s", self.name, len(stubs), len(ads), where)
+        yield from stubs

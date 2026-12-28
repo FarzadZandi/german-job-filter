@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>German Job Filter</title>
+<link rel="icon" href="__LOGO__">
 <style>
 :root{--bg:#f4f6f7;--card:#fff;--ink:#17262b;--mute:#566a70;--line:#cfd9dc;--main:#0b5c6b;--main-ink:#fff;--soft:#e2eef0;--bad:#a3262b;--good:#1c6b3c;color-scheme:light dark}
 @media(prefers-color-scheme:dark){:root{--bg:#10191c;--card:#18252a;--ink:#e8eff1;--mute:#a3b5ba;--line:#35474d;--main:#7fc8d6;--main-ink:#0c1d21;--soft:#22363c;--bad:#ff9a96;--good:#86d6a4}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
-h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px;display:flex;align-items:center;gap:12px}
+.logo{border-radius:8px}
 h2{font-size:20px;margin:0 0 4px}
 p{margin:0 0 16px;max-width:65ch}
 .hint{color:var(--mute);font-size:14px;margin:4px 0 0}
@@ -68,7 +70,7 @@ h3{font-size:17px;margin:24px 0 8px}
 </head>
 <body>
 <main>
-<div class="head"><h1>German Job Filter</h1><button type="button" id="quit" title="Closes the page and the program, like Ctrl+C in its window (shortcut: Alt+Q)">Close the app</button></div>
+<div class="head"><h1><img src="__LOGO__" alt="" width="40" height="40" class="logo">German Job Filter</h1><button type="button" id="quit" title="Closes the page and the program, like Ctrl+C in its window (shortcut: Alt+Q)">Close the app</button></div>
 <p>Set it up once from your CV. Then every job is read and matched for you.</p>
 
 <section>

@@ -17,8 +17,10 @@ if [ ! -x "$py" ]; then
   echo "Preparing the job filter. This happens once and takes a minute or two..."
   mkdir -p "$home" && "$boot" -m venv "$home/venv" || stop "The installation did not work."
 fi
-if ! cmp -s pyproject.toml "$home/installed.toml"; then
+# Install again when the program changed or this folder is a new copy of it.
+if ! cmp -s pyproject.toml "$home/installed.toml" || [ "$(cat "$home/installed_from" 2>/dev/null)" != "$PWD" ]; then
   "$py" -m pip install --quiet --disable-pip-version-check -e . || stop "The installation did not work. The lines above show why."
   cp pyproject.toml "$home/installed.toml"
+  printf '%s' "$PWD" > "$home/installed_from"
 fi
 "$py" -m jobfilter setup
