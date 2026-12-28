@@ -38,10 +38,13 @@ if /i "%FROM%"=="%CD%" goto start
 if errorlevel 1 goto failed
 copy /y pyproject.toml "%HOME_DIR%\installed.toml" >nul
 >"%HOME_DIR%\installed_from.txt" echo %CD%
-rem A shortcut with the app's logo in this folder; it can be pinned to the taskbar or the Start menu.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%CD%\German Job Filter.lnk');$s.TargetPath='%CD%\Start (Windows).bat';$s.WorkingDirectory='%CD%';$s.IconLocation='%CD%\jobfilter\data\logo.ico';$s.WindowStyle=7;$s.Save()" >nul 2>nul
 
 :start
+rem A shortcut with the app's logo in this folder; it can be pinned to the taskbar or the Start menu.
+if not exist "%CD%\German Job Filter.lnk" (
+  if not exist cache mkdir cache
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%CD%\German Job Filter.lnk');$s.TargetPath='%CD%\Start (Windows).bat';$s.WorkingDirectory='%CD%';$s.IconLocation='%CD%\jobfilter\data\logo.ico';$s.WindowStyle=7;$s.Save()" >nul 2>"cache\shortcut_error.txt"
+)
 "%PY%" -m jobfilter setup
 if errorlevel 1 pause
 exit /b 0
