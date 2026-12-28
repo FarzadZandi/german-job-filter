@@ -226,7 +226,7 @@ class CompanyATSAdapter(Adapter):
         if ad.raw_meta.get("detail_pending"):
             # Fetched here, not during listing, so only unseen jobs cost a request.
             detail = {"workday": self._workday_detail, "successfactors": self._successfactors_detail,
-                      }.get(self.ats, self._smartrecruiters_detail)
+                      "greenhouse": self._successfactors_detail}.get(self.ats, self._smartrecruiters_detail)
             ad = detail(ad, fetch)
             self._ads[stub.url] = ad
         return ad
@@ -252,10 +252,9 @@ class CompanyATSAdapter(Adapter):
         return json.loads(fetch.get(url, expect_json=True).text)
 
     def _greenhouse(self, fetch: Fetcher) -> list[JobAd]:
-        url = f"https://boards-api.greenhouse.io/v1/boards/{quote(self.token, safe='')}/jobs?content=true"
         if ".eu." in self.host:
-            # Boards kept in Greenhouse's EU region answer at the EU address.
-            url = url.replace("boards-api.greenhouse.io", "boards-api.eu.greenhouse.io")
+            return self._greenhouse_eu(fetch)
+        url = f"https://boards-api.greenhouse.io/v1/boards/{quote(self.token, safe='')}/jobs?content=true"
         data = self._json(fetch, url)
         self.pages_walked += 1
         rows = data.get("jobs", []) if isinstance(data, Mapping) else []
@@ -434,6 +433,33 @@ class CompanyATSAdapter(Adapter):
             } | {"detail_loaded": True},
         )
 
+    def _greenhouse_eu(self, fetch: Fetcher, pages: int = PAGES_PER_TOWN) -> list[JobAd]:
+        """A board in Greenhouse's EU region. Its data address is closed to programs in robots.txt, its job page is
+        not: each job is a link with the title first and the place after it. Each job's page is read later."""
+        base = f"https://{self.host}/{quote(self.token, safe='')}"
+        pattern = re.compile(rf"/{re.escape(self.token)}/jobs/\d+")
+        ads: dict[str, JobAd] = {}
+        for number in range(1, pages + 1):
+            page = fetch.get(base if number == 1 else f"{base}?page={number}")
+            self.pages_walked += 1
+            new = 0
+            for anchor in BeautifulSoup(page.text or "", "lxml").find_all("a", href=True):
+                url = urljoin(base, str(anchor["href"])).split("?")[0]
+                if not pattern.search(urlsplit(url).path) or url in ads:
+                    continue
+                strings = list(anchor.stripped_strings)
+                if not strings:
+                    continue
+                title, place = strings[0], " ".join(strings[1:]).replace("|", ", ")
+                ads[url] = JobAd(url=url, title=title, employer=self.company, location=place,
+                                 employment_type=_job_kind(title),
+                                 raw_meta={"ats": self.ats, "board_token": self.token, "detail_pending": True})
+                new += 1
+            if not new:
+                break
+        self.last_total_results = len(ads)
+        return list(ads.values())
+
     # ------------------------------------------------------------------------------------------------- Workday
     def _workday_base(self) -> str:
         tenant, site = self.token.split("/", 1)
@@ -535,7 +561,7 @@ class CompanyATSAdapter(Adapter):
         text = body.get_text("\n", strip=True) if body else parsed.full_text
         return replace(
             ad,
-            location=" ".join(place.get_text(" ").split()) if place else ad.location,
+            location=(" ".join(place.get_text(" ").split()) if place else "") or ad.location,
             posted_date=_date_text(posted.get("content") or posted.get_text(" ")) if posted else parsed.posted_date,
             full_text=text,
             employment_type=_job_kind(ad.title, parsed.employment_type),

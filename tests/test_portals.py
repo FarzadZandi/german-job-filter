@@ -45,6 +45,8 @@ def test_a_place_counts_when_one_part_of_it_is_a_town_within_the_distance():
     assert is_near("Berlin; Heilbronn", NEAR)
     assert not is_near("Hamburg, DE", NEAR)
     assert not is_near("Germany", NEAR)
+    assert is_near("Title City Ludwigsburg Country/Region DE Job Area Logistik", (("Heilbronn", 50),))
+    assert not is_near("Title City Nová Ves Country/Region CZ Job Area Trainee programy", (("Heilbronn", 50),))
     assert parse_near("Heilbronn~50|Stuttgart~25") == (("Heilbronn", 50), ("Stuttgart", 25))
 
 
@@ -152,7 +154,8 @@ def test_employer_sources_ask_the_head_office_only_when_it_is_within_the_distanc
     sources = employer_sources(NEAR, [near, far])
     towns = [parse_qs(urlsplit(url).query)["towns"][0] for url in sources]
     assert towns == ["Heilbronn|Neckarsulm", "Heilbronn"]
-    assert employer_sources((), [near]) == []
+    everywhere = employer_sources((), [near])
+    assert len(everywhere) == 1 and "near=" not in everywhere[0] and "towns=" not in everywhere[0]
 
 
 def test_the_profile_adds_the_employer_portals_only_when_asked():

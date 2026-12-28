@@ -121,3 +121,16 @@ def test_a_json_search_obeys_robots_txt_like_a_page(tmp_path, monkeypatch):
         fetcher.post_json("https://example.com/wday/cxs/x/y/jobs", {"limit": 20})
     assert fetcher.post_json("https://other.example/api/jobs", {"limit": 20}).text == '{"total": 0}'
     assert session.calls[-1] == ("POST", "https://other.example/api/jobs", {"limit": 20})
+
+
+def test_a_shared_platform_that_keeps_refusing_is_skipped_for_the_rest_of_the_run(tmp_path, monkeypatch):
+    monkeypatch.setattr("jobfilter.fetch.time.sleep", lambda _: None)
+    session = PostSession([Response("https://a.wd3.myworkdayjobs.com/robots.txt", "User-agent: *\nAllow: /"),
+                           Response("https://a.wd3.myworkdayjobs.com/x", "", status=429),
+                           Response("https://b.wd3.myworkdayjobs.com/robots.txt", "User-agent: *\nAllow: /")])
+    fetcher = Fetcher(config(tmp_path), session)
+    with pytest.raises(Exception, match="429"):
+        fetcher.post_json("https://a.wd3.myworkdayjobs.com/x", {})
+    with pytest.raises(SiteBlocked):
+        fetcher.post_json("https://b.wd3.myworkdayjobs.com/y", {})
+    assert not any(call[1] == "https://b.wd3.myworkdayjobs.com/y" for call in session.calls if isinstance(call, tuple))

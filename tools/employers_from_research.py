@@ -23,6 +23,18 @@ PLAIN = {"guidecom", "helix", "softgarden", "rexx", "d.vinci", "umantis", "onlyf
 SCRIPTED = {"phenom", "avature", "radancy", "eightfold", "oracle_recruiting_cloud", "cornerstone", "icims", "taleo"}
 # Two employers sharing one portal: the group's row reads it once.
 SAME_PORTAL = {"RTL Group": "Bertelsmann"}
+# What a live test of every portal showed (2026-12-28), where it differs from the research table.
+TESTED = {
+    **dict.fromkeys(("Bertelsmann", "Deutsche Kreditbank (DKB)", "DEUTZ", "Fraport", "HENSOLDT", "Knorr-Bremse",
+                     "Nemetschek", "Rational", "Schaeffler", "Schwarz Produktion", "TRATON", "TÜV Süd",
+                     "Wacker Chemie", "Würth Group"),
+                    ("not readable yet", "SuccessFactors site that loads its list with JavaScript; its data address "
+                                         "is closed to programs in robots.txt.")),
+    "BASF": ("not readable yet", "The search page's certificate does not match its address."),
+    "Bosch": ("not readable yet", "SmartRecruiters' data address is closed to programs in robots.txt."),
+    **dict.fromkeys(("Kaufland", "Lidl", "E.ON"),
+                    ("own career page", "Not a SuccessFactors search page; try it as one of your own career pages.")),
+}
 
 
 def _row(raw: dict[str, str]) -> dict[str, str]:
@@ -33,7 +45,10 @@ def _row(raw: dict[str, str]) -> dict[str, str]:
     row = {"company": raw["company"].strip(), "group": (raw.get("group_or_parent") or "").strip(),
            "sector": (raw.get("sector") or "").strip(), "hq_city": (raw.get("hq_city") or "").strip(),
            "status": "", "reader": "", "host": "", "token": "", "portal_url": url, "note": ""}
-    if row["company"] in SAME_PORTAL:
+    if row["company"] in TESTED:
+        status, note = TESTED[row["company"]]
+        row.update(status=status, note=note)
+    elif row["company"] in SAME_PORTAL:
         row.update(status="own career page", note=f"Same portal as {SAME_PORTAL[row['company']]}, which is searched.")
     elif ats in READ and url:
         if ats == "workday":

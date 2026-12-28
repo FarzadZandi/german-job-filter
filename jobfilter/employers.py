@@ -64,12 +64,16 @@ def local_pages(places: Near) -> list[Employer]:
 
 def employer_sources(places: Near, chosen: Iterable[Employer] | None = None) -> list[str]:
     """One source per employer, kept to the person's places: every searched portal, and the plain list pages of
-    employers based within the radius. No places, no sources."""
+    employers based within the radius. No places means all of Germany."""
     from .adapters.careerpage import career_source
 
     places = tuple((town, radius) for town, radius in places if town)
     if not places:
-        return []
+        # All of Germany: every searched portal, its whole German list (Workday and SuccessFactors up to their page
+        # limit). Local career pages need a town, so none are added.
+        return [company_source_url(CompanySpec(employer.company, employer.reader, employer.token, host=employer.host),
+                                   ("germany", "deutschland"))
+                for employer in (chosen if chosen is not None else searched())]
     sources = []
     if chosen is None:
         towns = tuple(town for town, _ in places)

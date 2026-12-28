@@ -50,6 +50,17 @@ def _decoded(response: requests.Response) -> str:
         return response.text
 
 
+# Platforms that host many employers' portals count requests across all of them, so they are paced as one site.
+SHARED_PLATFORMS = ("myworkdayjobs.com", "greenhouse.io", "smartrecruiters.com", "personio.de", "personio.com",
+                    "softgarden.io", "helixjobs.com", "rexx-systems.com")
+
+
+def pace_key(host: str) -> str:
+    """The name requests are paced by: the platform for a shared portal platform, else the host itself."""
+    host = host.lower()
+    return next((platform for platform in SHARED_PLATFORMS if host == platform or host.endswith("." + platform)), host)
+
+
 class Fetcher:
     def __init__(self, config: Config, session: requests.Session | None = None):
         if "replace-with" in config.contact_email.lower():
@@ -87,14 +98,16 @@ class Fetcher:
     def _send(self, url: str, *, robots_request: bool = False, json_body: object = None,
               **kwargs: object) -> requests.Response:
         host = urlsplit(url).netloc.lower()
-        if not robots_request and host in self._blocked_hosts:
-            status = self._blocked_hosts[host]
+        blocked = host if host in self._blocked_hosts else pace_key(host)
+        if not robots_request and blocked in self._blocked_hosts:
+            status = self._blocked_hosts[blocked]
             raise SiteBlocked(
                 f"{host} previously returned HTTP {status}; skipping this host for the remainder of the run"
             )
         attempts = self.config.max_retries + 1
+        pace = pace_key(host)
         for attempt in range(attempts):
-            self._wait(host)
+            self._wait(pace)
             try:
                 if json_body is None:
                     response = self.session.get(url, timeout=self.config.request_timeout, **kwargs)
@@ -102,14 +115,14 @@ class Fetcher:
                     # A public search form that takes its question as JSON (Workday). Same rules as a GET.
                     response = self.session.post(url, json=json_body, timeout=self.config.request_timeout, **kwargs)
             except requests.RequestException as exc:
-                self._last_request_at[host] = time.monotonic()
-                self._request_counts[host] = self._request_counts.get(host, 0) + 1
+                self._last_request_at[pace] = time.monotonic()
+                self._request_counts[pace] = self._request_counts.get(pace, 0) + 1
                 if attempt + 1 >= attempts:
                     raise FetchError(f"Request failed for {url}: {exc}") from exc
                 time.sleep((2**attempt) + random.uniform(0.25, 1.25))
                 continue
-            self._last_request_at[host] = time.monotonic()
-            self._request_counts[host] = self._request_counts.get(host, 0) + 1
+            self._last_request_at[pace] = time.monotonic()
+            self._request_counts[pace] = self._request_counts.get(pace, 0) + 1
             # RFC 9309 section 2.3.1.3 defines 400-499 specifically for
             # /robots.txt as "Unavailable"; it does not imply a Disallow.
             # This exception applies only to the robots fetch. The same status
@@ -118,9 +131,16 @@ class Fetcher:
                 return response
             if response.status_code in {429, 500, 502, 503, 504}:
                 if attempt + 1 >= attempts:
+                    if response.status_code == 429 and pace != host:
+                        # A shared platform that keeps refusing: its other employers are left for the next run.
+                        self._blocked_hosts[pace] = 429
                     raise FetchError(f"HTTP {response.status_code} after {attempts} attempts: {url}")
                 retry_after = response.headers.get("Retry-After", "")
-                delay = float(retry_after) if retry_after.isdigit() else (2**attempt) + random.uniform(0.25, 1.25)
+                backoff = (2**attempt) + random.uniform(0.25, 1.25)
+                if response.status_code == 429:
+                    # "Too many requests": wait clearly longer than the usual pace before asking again.
+                    backoff = 15 * (2**attempt) + random.uniform(1, 5)
+                delay = float(retry_after) if retry_after.isdigit() else backoff
                 time.sleep(delay)
                 continue
             if response.status_code in {401, 403}:
