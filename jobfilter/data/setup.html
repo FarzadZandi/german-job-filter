@@ -173,6 +173,8 @@ h3{font-size:17px;margin:24px 0 8px}
 
 <script>
 const KEY="__KEY__",$=id=>document.getElementById(id);
+// Closing the window closes the app; a reload comes back within seconds and keeps it open.
+addEventListener("pagehide",()=>navigator.sendBeacon("/api/gone?key="+encodeURIComponent(KEY)));
 const NAMES={vollzeit:"Full-time (Vollzeit)",teilzeit:"Part-time (Teilzeit)",werkstudent:"Working student (Werkstudent)",praktikum:"Internship (Praktikum)",trainee:"Trainee, Volontariat",hilfskraft:"Student assistant (Hilfskraft)",ausbildung:"Apprenticeship (Ausbildung, duales Studium)",abschlussarbeit:"Thesis (Abschlussarbeit)",
 native:"Native (Muttersprache)",entry:"Entry level",professional:"Some years of experience",senior:"Senior",lead:"Leadership"};
 const LEVEL={entry:"Senior and leadership titles are left out.",professional:"Senior and leadership titles are left out.",senior:"Leadership titles are left out.",lead:"No title is left out because of its level."};

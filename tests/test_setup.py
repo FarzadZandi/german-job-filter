@@ -309,3 +309,21 @@ def test_the_app_window_falls_back_to_the_usual_browser_and_closes_the_app_when_
             break
         _time.sleep(0.05)
     assert closed == [True] and opened == ["http://127.0.0.1:1/?key=k"]
+
+
+def test_the_app_closes_when_its_last_page_is_closed_but_not_on_a_reload(tmp_path):
+    import time as _time
+    from types import SimpleNamespace
+    from jobfilter.config import Config
+    from jobfilter.setup_server import SetupApp
+    app = SetupApp(Config(contact_email="a@example.com", output_dir=tmp_path), tmp_path / "config.yaml")
+    stopped = []
+    app.server = SimpleNamespace(shutdown=lambda: stopped.append(True))
+    app.page_opened()
+    app.page_gone(wait=0.2)
+    app.page_opened()  # a reload comes back in time
+    _time.sleep(0.4)
+    assert stopped == []
+    app.page_gone(wait=0.2)
+    _time.sleep(0.4)
+    assert stopped == [True]

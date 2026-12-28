@@ -102,6 +102,26 @@ class SetupApp:
         self.config, self.key = config, secrets.token_urlsafe(24)
         self.run = SearchRun(config_path, config.output_dir)
         self.server: ThreadingHTTPServer | None = None
+        # Open copies of the page. When the last one closes and none comes back (a reload does), the app closes.
+        self.page_loaded, self.open_pages, self._pages_lock = threading.Event(), 0, threading.Lock()
+
+    def page_opened(self) -> None:
+        with self._pages_lock:
+            self.open_pages += 1
+        self.page_loaded.set()
+
+    def page_gone(self, wait: float = 6.0) -> None:
+        with self._pages_lock:
+            self.open_pages = max(0, self.open_pages - 1)
+
+        def close_if_none() -> None:
+            with self._pages_lock:
+                none = self.open_pages == 0
+            if none and self.server is not None:
+                self.run.stop()
+                self.server.shutdown()
+
+        threading.Timer(wait, close_if_none).start()
 
     def state(self, _: dict[str, Any]) -> dict[str, Any]:
         profile, problem = None, ""
@@ -344,9 +364,14 @@ def _handler(app: SetupApp) -> type[BaseHTTPRequestHandler]:
                 return self._json(404, {"error": "Open the page with the address the program printed."})
             page = files("jobfilter").joinpath("data/setup.html").read_text(encoding="utf-8")
             page = page.replace("__KEY__", app.key).replace("__LOGO__", _logo())
+            app.page_opened()
             self._send(200, page.encode("utf-8"), "text/html")
 
         def do_POST(self) -> None:  # noqa: N802
+            if self._local() and secrets.compare_digest(self.path, f"/api/gone?key={app.key}"):
+                # The page was closed or reloaded (a beacon, which cannot carry the key header).
+                app.page_gone()
+                return self._json(200, {})
             name = self.path.removeprefix("/api/")
             if not self._local() or not secrets.compare_digest(self.headers.get("X-Key", ""), app.key) or name not in ACTIONS:
                 return self._json(403, {"error": "Not allowed."})
@@ -388,9 +413,10 @@ def _app_browser() -> str:
     return next((path for path in candidates if path and os.path.isfile(path)), "")
 
 
-def open_window(address: str, profile_dir: Path, on_close=None) -> None:
+def open_window(address: str, profile_dir: Path, on_close=None, page_loaded: threading.Event | None = None) -> None:
     """Show the app in a window of its own. Closing that window closes the app. Without Edge or Chrome, the
-    page opens in the usual browser."""
+    page opens in the usual browser. Edge sometimes starts itself again for a new profile, so the first program
+    ends at once although the window opens: the usual browser is used only when the page was never loaded."""
     browser = _app_browser()
     if not browser:
         webbrowser.open(address)
@@ -404,10 +430,11 @@ def open_window(address: str, profile_dir: Path, on_close=None) -> None:
 
     def watch() -> None:
         process.wait()
-        if time.monotonic() - started < 5:
-            webbrowser.open(address)  # the window did not stay open: use the usual browser
-        elif on_close:
-            on_close()
+        if time.monotonic() - started >= 5:
+            if on_close:
+                on_close()
+        elif not (page_loaded and page_loaded.wait(15)):
+            webbrowser.open(address)  # no window showed the page: use the usual browser
 
     threading.Thread(target=watch, daemon=True).start()
 
@@ -423,7 +450,7 @@ def serve(config: Config, config_path: Path, *, port: int = 0, open_browser: boo
     server, app, address = make_server(config, config_path, port)
     print(f"Setup page: {address}\nKeep this window open. Press Ctrl+C, or the button Close the app on the page, to close it.", flush=True)
     if open_browser:
-        threading.Timer(0.4, open_window, (address, config.cache_dir / "window", server.shutdown)).start()
+        threading.Timer(0.4, open_window, (address, config.cache_dir / "window", server.shutdown, app.page_loaded)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
